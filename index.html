@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>إملاء إنجليزي</title>
-<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. The learner copies or listens to a sentence and types it below; wrong letters turn red at once and correct words light up a dusk river city, house by house, and clicking the red shows the correct word. Mistakes come back on a spaced-repetition schedule, with Arabic meanings on hover, counters and a list of hard words. A pasted YouTube transcript can be turned into its own test. Also has gap sentences, a hard-word drill, error patterns, a daily goal and backup, a vanishing-sentence mode, photos and a card for each word. Similar to a typing tutor or flashcard app.">
+<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. The learner copies or listens to a sentence and types it below; wrong letters turn red at once and correct words light up a dusk river city, house by house, and clicking the red shows the correct word. Mistakes come back on a spaced-repetition schedule, with Arabic meanings on hover, counters and a list of hard words. A pasted YouTube transcript can be turned into its own test. Also has gap sentences, a hard-word drill, error patterns, a daily goal and backup, a vanishing-sentence mode and a card with photos for each word. Similar to a typing tutor or flashcard app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Rakkas&family=Readex+Pro:wght@400;500;600&display=swap">
 <style>
@@ -53,13 +53,7 @@ nav button[aria-selected=true]{background:var(--bg);color:#ffdf8a;font-weight:60
 .seg button{border:0;border-radius:0;background:none;padding-inline:14px;white-space:nowrap}.seg [aria-pressed=true]{background:var(--act);color:var(--onact);font-weight:600}
 #intext{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}#tt{font-weight:600;overflow-wrap:anywhere}
 #notr{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-block:4px 8px}#notr a{color:var(--act);min-height:44px;display:inline-flex;align-items:center}
-.page .w{display:grid;grid-template-columns:minmax(0,1fr);gap:0 34px;align-items:start;padding-block:6px 10px}.page.pic .w{grid-template-columns:250px minmax(0,1fr)}
-#pic{margin:0;position:relative}.page:not(.pic) #pic{display:none}
-.win{display:block;aspect-ratio:4/5;border-radius:125px 125px 10px 10px;border:9px solid #3d2358;outline:3px solid #6a4488;background:#10061d;overflow:hidden;position:relative;transition:box-shadow .8s,border-color .8s}
-.win img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .8s}
-.win::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 49%,#3d2358 49% 51%,#0000 51%),linear-gradient(#0000 41%,#3d2358 41% 43%,#0000 43%);transition:opacity .8s}
-.lit .win{box-shadow:0 0 46px #ffc65e66;border-color:#ffdf8a}.lit .win img{opacity:1}.lit .win::after{opacity:0}
-#pic figcaption{font-size:13px;color:var(--soft);display:flex;justify-content:space-between;align-items:center;gap:8px}#pic figcaption a{color:inherit}#pic figcaption button{min-height:36px;padding:2px 10px;font-size:13px}
+.page .w{padding-block:6px 10px}
 #tag{font-size:14px;color:var(--soft);min-height:24px}
 #src{font-size:32px;line-height:58px;text-align:left;font-kerning:none;margin:0;transition:opacity .5s,filter .5s}#src.gone{opacity:0;filter:blur(9px);pointer-events:none;user-select:none}
 #src span{border-radius:7px;cursor:pointer}#src span:hover,#src span:focus{background:var(--act);color:var(--onact)}
@@ -87,16 +81,15 @@ kbd{border:1.5px solid var(--rule);border-radius:6px;padding:1px 7px;font:14px A
 #card{border:0;border-radius:22px;background:#28163f;color:var(--ink);padding:26px;width:min(620px,94vw);max-height:88vh;overflow:auto;box-shadow:0 20px 70px #000a}#card::backdrop{background:#0d0519cc}
 #card .big{font-size:clamp(38px,8vw,60px);line-height:1.2;text-align:left;overflow-wrap:anywhere}#card .big mark{background:linear-gradient(#0000 24%,#ffdf8a 24% 84%,#0000 84%);color:#2a1240}
 #card h3{font-size:16px;margin:20px 0 6px;color:#ffdf8a;font-weight:600}#card .ctx{padding-block:8px;border-top:1.5px solid var(--rule)}#card .ctx .en{font-size:19px;text-align:left}#card .ctx mark{background:none;color:#5fe9d7}#card .mean{font-size:21px}
-#card img{float:left;width:130px;height:130px;object-fit:cover;border-radius:65px 65px 8px 8px;margin:0 18px 8px 0}
+#card .ph{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;direction:ltr;align-items:end;margin:4px 4px 6px}#card .ph img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;border-radius:200px 200px 10px 10px;border:5px solid #ffdf8a;box-shadow:0 0 30px #ffc65e55;background:#10061d}#card .ph.one{grid-template-columns:minmax(0,270px);justify-content:center}#card .ph.two{grid-template-columns:1.3fr 1fr}
 #card .fam{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:760px){.page.pic .w{grid-template-columns:minmax(0,1fr)}#pic{display:flex;gap:14px;align-items:end}.win{width:104px;border-width:6px;flex:none}#pic figcaption{flex-direction:column;align-items:start}#src,#mir,#inp{font-size:24px}nav button{padding-inline:16px}header{height:400px}}
+@media(max-width:760px){#src,#mir,#inp{font-size:24px}nav button{padding-inline:16px}header{height:400px}}
 </style>
 <div class="w bar"><div class="seg" id="mode" role="group" aria-label="طريقة التمرين"><button data-v="copy">أشوف وأكتب</button><button data-v="flash">لمحة</button><button data-v="gap">فراغات</button><button data-v="hear">أسمع وأكتب</button></div>
 <div id="intext" hidden><b id="tt"></b><button id="tx">رجوع للجمل العادية</button></div>
 <div class="seg" id="lvl" role="group" aria-label="المستوى"><button data-v="0">الكل</button><button data-v="1">B1</button><button data-v="2">B2</button><button data-v="3">C1</button></div>
-<div class="seg" id="topic" role="group" aria-label="الموضوع"><button data-v="all">خليط</button><button data-v="v">Valorant</button><button data-v="f">Fallout Shelter</button><button data-v="g">عام</button></div></div>
+<div class="seg" id="topic" role="group" aria-label="الموضوع"><button data-v="all">خليط</button><button data-v="v">Valorant</button><button data-v="a">لاينات أيجنت فالو</button><button data-v="f">Fallout Shelter</button><button data-v="g">عام</button></div></div>
 <section class="page" id="page"><div class="w">
-<figure id="pic"><span class="win"><img id="im" alt=""></span><figcaption><a id="ia" target="_blank" rel="noopener"></a><button id="ix">مو مناسبة</button></figcaption></figure><div>
 <p id="tag"></p>
 <p id="src" class="en" lang="en"></p>
 <div id="ear" hidden><button class="go" id="e1">اسمع الجملة</button><button id="e2">اسمعها ببطء</button><button id="e3">شنو معناها؟</button></div>
@@ -105,12 +98,11 @@ kbd{border:1.5px solid var(--rule);border-radius:6px;padding:1px 7px;font:14px A
 <div id="pad"><div id="mir" aria-hidden="true"></div><textarea id="inp" lang="en" aria-label="اكتب الجملة هنا" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-gramm="false"></textarea></div>
 <p id="msg" role="status"></p><div id="fix"></div><div id="heard" role="status"></div>
 <div class="bar" style="padding-bottom:0"><button class="go" id="next">تحقّق</button><button id="say">اسمع</button><button id="show">اكشف الصح لأول خطأ</button><button id="peek">اكشف الجملة</button><button id="mic" hidden>احچيها بصوتك</button><button id="skip">غيرها</button></div>
-</div></div></section>
+</div></section>
 <details class="w"><summary>الصوت والإعدادات والاختصارات</summary><div class="opt">
 <label>الصوت <select id="voice"></select></label>
 <label>هدفي اليومي <select id="goal"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select> جملة</label>
 <label><input type="checkbox" id="strict">حاسبني على الحروف الكبيرة والنقاط والفوارز</label>
-<label id="phl"><input type="checkbox" id="photos">صور ويا الجمل</label>
 <label><input type="checkbox" id="auto">اقرأ الجملة تلقائياً بوضع "أشوف وأكتب"</label>
 <span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Esc</kbd> سد المربع</span></div>
 <p class="soft" id="mch" hidden>زر "احچيها بصوتك" يستخدم ميزة المتصفح لفهم الصوت. بـ Chrome ينرسل صوتك إلى Google حتى يتحول لنص، والبرنامج ما يحفظه.</p></details>
@@ -162,17 +154,17 @@ footer{border-top:1.5px solid var(--rule);padding-block:16px 28px;font-size:14px
 <div class="line"><button class="go" id="add">اختبار</button><span id="cnt" class="soft" role="status"></span></div></div>
 <h2>نصوصي المحفوظة</h2><p id="trs" class="soft" role="status"></p><div id="tl"></div>
 </main>
-<footer><div class="w">الجمل وترجمتها من <a href="https://tatoeba.org">Tatoeba</a> (CC-BY 2.0) كتبها متطوعون، وجمل الألعاب مكتوبة خصيصاً لهذا البرنامج وليست منقولة من اللعبتين، ومعاني الكلمات من FreeDict وMUSE، فممكن تلگه ترجمة مو دقيقة. الصور من مقالات ويكيبيديا، ورابط كل صورة جواها.</div></footer>
+<footer><div class="w">الجمل وترجمتها من <a href="https://tatoeba.org">Tatoeba</a> (CC-BY 2.0) كتبها متطوعون، من القائمة المدققة لموقع <a href="https://www.manythings.org/anki/">ManyThings</a>، وجمل الألعاب مكتوبة خصيصاً لهذا البرنامج وليست منقولة من اللعبتين، ولاينات الأيجنتس مكتوبة بأسلوب شخصياتهم وليست اقتباسات من Valorant، ومعاني الكلمات من FreeDict وMUSE، فممكن تلگه ترجمة مو دقيقة. صور بطاقة الكلمة من مقالات ويكيبيديا.</div></footer>
 <dialog id="card" aria-label="بطاقة الكلمة"></dialog>
 <div id="tip" class="pop" role="tooltip" hidden></div><div id="pop" class="pop" role="dialog" aria-label="التصحيح" hidden></div>
-<script src="data.js"></script>
-<script src="dict.js"></script>
-<script src="engine.js"></script>
-<script src="transcript.js"></script>
-<script src="config.js"></script>
-<script src="cloud.js"></script>
-<script src="nouns.js"></script>
-<script src="pics.js"></script>
-<script src="scene.js"></script>
-<script src="app.js"></script>
+<script src="data.js?v=4"></script>
+<script src="dict.js?v=4"></script>
+<script src="engine.js?v=4"></script>
+<script src="transcript.js?v=4"></script>
+<script src="config.js?v=4"></script>
+<script src="cloud.js?v=4"></script>
+<script src="nouns.js?v=4"></script>
+<script src="pics.js?v=4"></script>
+<script src="scene.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body></html>

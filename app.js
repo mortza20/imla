@@ -1,11 +1,11 @@
 {
 const E = Engine, $ = i => document.getElementById(i);
 const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
-const ALL = window.SENTENCES.map(([l, en, ar, topic]) => ({ id: E.id(en), l, en, ar, topic: topic || 'g' }));
+const ALL = window.SENTENCES.map(([l, en, ar, topic, who]) => ({ id: E.id(en), l, en, ar, topic: topic || 'g', who }));
 const BANK = new Map(ALL.map(s => [s.id, s]));
 let BY = BANK;
 const GLOSS = window.GLOSS;
-const NAMES = new Set('Taro Judy Ivy Fatima Diane Julio Samuel Georgina Laurie Olivia Melanie Matthew Felix Jonas Leon Donald Robinson Everett Smith Tanaka Faust Ming Nick Mercer Tom Mary Sami Layla John Jett Sova Sage Phoenix Cypher Omen Vandal'.split(' '));
+const NAMES = new Set('Taro Judy Ivy Fatima Diane Julio Samuel Georgina Laurie Olivia Melanie Matthew Felix Jonas Leon Donald Robinson Everett Smith Tanaka Faust Ming Nick Mercer Tom Mary Sami Layla John Jett Sova Sage Phoenix Cypher Omen Vandal Reyna Raze Viper Brimstone Breach Skye Chamber Killjoy Phantom Sheriff'.split(' '));
 const pad = n => String(n).padStart(2, '0');
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const dayNum = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
@@ -13,7 +13,7 @@ const dayNum = () => { const d = new Date(); return Math.round(Date.UTC(d.getFul
 // ---- saved state: this browser first, the account on top
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem('imla:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('imla:' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 let S = E.merge(LS.get('state', null), null);
-const set = Object.assign({ mode: 'copy', lvl: '0', topic: 'all', strict: false, auto: false, voice: '', text: '', habit: '', photos: true }, LS.get('set', {}));
+const set = Object.assign({ mode: 'copy', lvl: '0', topic: 'all', strict: false, auto: false, voice: '', text: '', habit: '' }, LS.get('set', {}));
 const dev = LS.get('dev', null) || Math.random().toString(36).slice(2, 8); LS.set('dev', dev);
 // Pasted texts: one stored document per 150 sentences. { tid, title, k, t, s: [{e, a}], dirty }
 let DOCS = LS.get('texts', {}), gone = LS.get('gone', []), TEXTS = new Map();
@@ -166,19 +166,19 @@ function source() {
     if (hole) x.setAttribute('aria-label', 'فراغ'); x.tabIndex = 0; x.dataset.w = E.key(w).k; x.dataset.i = i; src.append(x);
   });
 }
-const TOPIC = { v: 'Valorant', f: 'Fallout Shelter', g: 'جمل عامة' };
+const TOPIC = { a: 'بأسلوب', v: 'Valorant', f: 'Fallout Shelter', g: 'جمل عامة' };
 function load(s, draft = '') {
   cur = s; looks = okBefore = badBefore = 0; clearTimeout(lookTimer); lookTimer = 0; $('heard').replaceChildren(); errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
   isRev = !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
   closePop(); hideTip(); $('fix').replaceChildren(); note('');
-  $('tag').textContent = s.word ? 'اسمع الكلمة واكتبها' : (s.topic === 't' ? 'من نصوصي' : ['', 'B1', 'B2', 'C1'][s.l] + '، ' + TOPIC[s.topic]) + (isRev ? '، مراجعة: غلطت بيها قبل' : '');
+  $('tag').textContent = s.word ? 'اسمع الكلمة واكتبها' : (s.topic === 't' ? 'من نصوصي' : ['', 'B1', 'B2', 'C1'][s.l] + '، ' + TOPIC[s.topic] + (s.who ? ' ' + s.who : '')) + (isRev ? '، مراجعة: غلطت بيها قبل' : '');
   s.holes = holes(s);
   $('ar').textContent = ''; inp.value = draft; inp.readOnly = false; face(); type();
   if (!s.word) LS.set('cur', { id: s.id, draft }); bar();
 }
 function face() {
   const hear = hearing() && !done && !peeked, gap = set.mode === 'gap' && !cur.word && !done && !peeked;
-  source(); fade(); picture(); $('mic').hidden = !SR || hear || gap || flash(); $('mode').hidden = !!cur.word;
+  source(); fade(); $('mic').hidden = !SR || hear || gap || flash(); $('mode').hidden = !!cur.word;
   $('src').hidden = hear; $('ear').hidden = !hear;
   $('peek').hidden = !hear && !gap && !flash(); $('peek').textContent = flash() ? 'لمحة ثانية' : cur.word ? 'اكشف الكلمة' : 'اكشف الجملة'; $('e1').textContent = cur.word ? 'اسمع الكلمة' : 'اسمع الجملة'; $('e3').hidden = !!cur.word; $('say').hidden = hear; $('show').hidden = done; $('skip').hidden = done;
   $('next').textContent = done ? (cur.word ? 'التالي' : 'الجملة التالية') : 'تحقّق';
@@ -292,26 +292,6 @@ $('show').onclick = () => {
 inp.addEventListener('input', () => { finalCheck = false; closePop(); type(); if (!done && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
 for (const ev of ['paste', 'drop']) inp.addEventListener(ev, e => { e.preventDefault(); note('هنا بس كتابة بالإيد، حتى تتعلم الإملاء.', 'no'); });
 
-// ---- the photo window: dark while the sentence is still a riddle, lit once it is seen or solved
-let shown = null;
-async function picture(again) {
-  const s = cur, page = $('page'), fig = $('pic');
-  const want = set.photos && !s.word && Pics.words(s.en).length > 0;
-  page.classList.toggle('pic', want); if (!want) { shown = null; return; }
-  if (shown !== s.id || again) {
-    shown = s.id; fig.classList.remove('lit'); $('im').removeAttribute('src'); $('ia').textContent = ''; $('ix').hidden = true;
-    const p = await Pics.find(s.en); if (cur !== s) return;
-    if (!p) return page.classList.remove('pic');
-    fig.p = p; $('im').src = p.src;
-  }
-  const reveal = done || peeked || set.mode === 'copy';
-  if (!fig.p || shown !== s.id) return;
-  if (reveal && $('im').getAttribute('src')) { $('im').alt = fig.p.title; $('ia').href = fig.p.page; $('ia').textContent = fig.p.title + '، ويكيبيديا'; $('ix').hidden = false; if ($('im').complete && $('im').naturalWidth) fig.classList.add('lit'); }
-}
-$('im').onload = () => { if (done || peeked || set.mode === 'copy') $('pic').classList.add('lit'); };
-$('im').onerror = () => { if ($('im').getAttribute('src')) $('page').classList.remove('pic'); };
-$('ix').onclick = () => { if ($('pic').p) { Pics.hide($('pic').p.w); picture(true); } inp.focus(); };
-
 // ---- the word card: where its spelling is tricky, its meaning, its relatives and other sentences that use it
 function marked(w) { const p = el('p', 'big en'); let at = 0; for (const m of w.matchAll(TRICKY)) { p.append(w.slice(at, m.index), el('mark', '', m[0])); at = m.index + m[0].length; } p.append(w.slice(at)); return p; }
 function family(w) {
@@ -328,7 +308,15 @@ function card(w) {
   const re = new RegExp('(^|[^A-Za-z\'])(' + w.replace(/[^a-z']/g, '') + ')(?![A-Za-z\'])', 'i'), ctx = [...BY.values()].filter(s => s.id !== cur.id && s.ar && re.test(s.en)).sort((a, b) => (a.topic === 'g') - (b.topic === 'g') || a.en.length - b.en.length).slice(0, 4);
   if (ctx.length) d.append(el('h3', '', 'شلون تنكال بجمل ثانية'), ...ctx.map(s => { const m = s.en.match(re), i = m.index + m[1].length, x = el('div', 'ctx'), p = el('p', 'en'); p.append(s.en.slice(0, i), el('mark', '', m[2]), s.en.slice(i + m[2].length)); x.append(p, el('p', 'soft', s.ar)); return x; }));
   if (!d.open) d.showModal(); d.scrollTop = 0; speak(w, .85);
-  const b = set.photos && Pics.base(w); if (b) Pics.get(b).then(p => { if (p && d.open) { const i = el('img'); i.src = p.src; i.alt = p.title; i.onerror = () => i.remove(); pic.replaceChildren(i); } }).catch(() => {});
+  const n = Pics.base(w); if (!n) return;
+  const wait = el('p', 'soft', 'يجيب الصور…'); pic.replaceChildren(wait);
+  Pics.album(n).then(list => {
+    if (!d.open || !pic.isConnected) return;
+    if (!list.length) return pic.replaceChildren();
+    const box = el('div', 'ph ' + ['', 'one', 'two', ''][list.length]), a = el('a', '', 'الصور: ' + list[0].title + '، ويكيبيديا'), cap = el('p', 'soft'); a.href = list[0].page; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; cap.append(a);
+    for (const p of list) { const i = el('img'); i.alt = p.title; i.onerror = () => { i.remove(); box.className = 'ph ' + (box.children.length < 2 ? 'one' : 'two'); if (!box.children.length) pic.replaceChildren(el('p', 'soft', 'الصور ما وصلت. ممكن الشبكة تمنع صور ويكيبيديا.')); }; i.src = p.src; box.append(i); }
+    pic.replaceChildren(box, cap);
+  }).catch(() => { if (pic.isConnected) pic.replaceChildren(el('p', 'soft', 'الصور ما وصلت. تأكد من الانترنت.')); });
 }
 $('card').onclick = e => { if (e.target === $('card')) $('card').close(); };
 $('card').onclose = () => { if (!$('v1').hidden) inp.focus(); };
@@ -386,8 +374,8 @@ function seg(id, key) {
   paint();
 }
 seg('mode', 'mode'); seg('lvl', 'lvl'); seg('topic', 'topic');
-for (const k of ['strict', 'auto', 'photos']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (k === 'photos') picture(); else if (!done) type(); }; }
-$('phl').hidden = !Pics.on; $('mch').hidden = !SR;
+for (const k of ['strict', 'auto']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (!done) type(); }; }
+$('mch').hidden = !SR;
 $('voice').onchange = () => { set.voice = $('voice').value; LS.set('set', set); speak('This is how I sound.'); };
 
 // ---- counters and the review page
