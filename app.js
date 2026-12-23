@@ -13,7 +13,7 @@ const dayNum = () => { const d = new Date(); return Math.round(Date.UTC(d.getFul
 // ---- saved state: this browser first, the account on top
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem('imla:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('imla:' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 let S = E.merge(LS.get('state', null), null);
-const set = Object.assign({ mode: 'copy', lvl: '0', topic: 'all', strict: false, auto: false, voice: '', text: '', habit: '' }, LS.get('set', {}));
+const set = Object.assign({ mode: 'copy', lvl: '0', topic: 'all', strict: false, auto: false, voice: '', text: '', habit: '', photos: true }, LS.get('set', {}));
 const dev = LS.get('dev', null) || Math.random().toString(36).slice(2, 8); LS.set('dev', dev);
 // Pasted texts: one stored document per 150 sentences. { tid, title, k, t, s: [{e, a}], dirty }
 let DOCS = LS.get('texts', {}), gone = LS.get('gone', []), TEXTS = new Map();
@@ -145,7 +145,11 @@ function pick() {
   for (let i = 0; i < 6; i++) { const s = pool[Math.floor(Math.random() * pool.length)]; if (!best || weight(s) > weight(best)) best = s; }
   return best;
 }
+const SR = window.claude?.use ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
 let drill = null;                       // { left: [words], total, first: how many right at first try }
+let looks = 0, lookTimer = 0, okBefore = 0, badBefore = 0;
+const flash = () => set.mode === 'flash' && !cur.word && !done && !peeked;
+function fade() { $('src').classList.toggle('gone', flash() && !!inp.value.trim() && !lookTimer); }
 const hearing = () => cur.word || set.mode === 'hear';
 const HABIT = { ie: ['ترتيب ie و ei', 'believe, receive'], double: ['الحروف المكررة', 'necessary, occurred'], silent: ['الحروف اللي ما تنلفظ', 'know, write, climb'], ending: ['نهايات الكلمات', 'possible, distance, nation'], vowel: ['حروف العلة (a e i o u)', 'definitely, separate'], sound: ['حروف صوتها متشابه (c s k ph)', 'decision, physical'], apos: ['الفارزة العليا', "don't, it's"], swap: ['حروف مبدّلة أماكنها', 'tomorrow'], other: ['أخطاء ثانية', ''] };
 const has = (h, w) => E.HAS[h]?.test(w);
@@ -164,7 +168,7 @@ function source() {
 }
 const TOPIC = { v: 'Valorant', f: 'Fallout Shelter', g: 'جمل عامة' };
 function load(s, draft = '') {
-  cur = s; errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
+  cur = s; looks = okBefore = badBefore = 0; clearTimeout(lookTimer); lookTimer = 0; $('heard').replaceChildren(); errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
   isRev = !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
   closePop(); hideTip(); $('fix').replaceChildren(); note('');
   $('tag').textContent = s.word ? 'اسمع الكلمة واكتبها' : (s.topic === 't' ? 'من نصوصي' : ['', 'B1', 'B2', 'C1'][s.l] + '، ' + TOPIC[s.topic]) + (isRev ? '، مراجعة: غلطت بيها قبل' : '');
@@ -174,9 +178,9 @@ function load(s, draft = '') {
 }
 function face() {
   const hear = hearing() && !done && !peeked, gap = set.mode === 'gap' && !cur.word && !done && !peeked;
-  source(); $('mode').hidden = !!cur.word;
+  source(); fade(); picture(); $('mic').hidden = !SR || hear || gap || flash(); $('mode').hidden = !!cur.word;
   $('src').hidden = hear; $('ear').hidden = !hear;
-  $('peek').hidden = !hear && !gap; $('peek').textContent = cur.word ? 'اكشف الكلمة' : 'اكشف الجملة'; $('e1').textContent = cur.word ? 'اسمع الكلمة' : 'اسمع الجملة'; $('e3').hidden = !!cur.word; $('say').hidden = hear; $('show').hidden = done; $('skip').hidden = done;
+  $('peek').hidden = !hear && !gap && !flash(); $('peek').textContent = flash() ? 'لمحة ثانية' : cur.word ? 'اكشف الكلمة' : 'اكشف الجملة'; $('e1').textContent = cur.word ? 'اسمع الكلمة' : 'اسمع الجملة'; $('e3').hidden = !!cur.word; $('say').hidden = hear; $('show').hidden = done; $('skip').hidden = done;
   $('next').textContent = done ? (cur.word ? 'التالي' : 'الجملة التالية') : 'تحقّق';
   $('notr').hidden = !!cur.ar || hear || !!cur.word; $('ask').hidden = !ask; $('gt').href = 'https://translate.google.com/?sl=en&tl=ar&op=translate&text=' + encodeURIComponent(cur.en);
   const names = E.words(cur.en).map(w => w.replace(/[^A-Za-z']|'s$/g, '')).filter(w => NAMES.has(w));
@@ -206,7 +210,7 @@ function type() {
   mir.replaceChildren(); let at = 0;
   res.tokens.forEach((o, n) => {
     mir.append(text.slice(at, o.start));
-    const x = el('span', (o.issue ? 'bad ' : '') + (o.before.length ? 'gap' : '')); x.dataset.n = n;
+    const x = el('span', (o.issue ? 'bad ' : res.state[o.t] === 'ok' ? 'ok ' : '') + (o.before.length ? 'gap' : '')); x.dataset.n = n;
     if (o.issue === 'wrong') for (let i = 0; i < o.raw.length; i++) o.bad.includes(i) ? x.append(el('i', '', o.raw[i])) : x.append(o.raw[i]);
     else x.textContent = o.raw;
     mir.append(x); at = o.end;
@@ -217,6 +221,9 @@ function type() {
   if (finalCheck) res.state.forEach((s, i) => s === 'skip' && fails.push(i));
   if (arabic) { note('الكيبورد على العربي، بدّله للإنجليزي (Alt + Shift).', 'no'); return; }
   for (const f of fails) errs.add(f);
+  fade();
+  const lit = res.state.filter(x => x === 'ok').length;
+  if (lit > okBefore && text) Scene.spark(); if (errs.size > badBefore) { Scene.trip(); badBefore = errs.size; } okBefore = lit;
   if (!done) { if ($('msg').textContent && !fails.length) note(''); if (res.done && T.length) finish(); }
   stats();
 }
@@ -245,7 +252,7 @@ function finish() {
   const T = E.words(cur.en), clean = record(true), r = S.rev[cur.id];
   hit();
   if (cur.word) note(clean ? 'صح.' : 'هاي الكلمة ترجعلك بآخر الجولة.', 'ok');
-  else if (clean) note(isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
+  else if (clean) note(set.mode === 'flash' ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
   else note(peeked && !errs.size ? 'كملت، بس لأنك كشفت الجملة راح ترجعلك باچر.' : 'صحّحتها. راح ترجعلك باچر حتى تثبت.', 'ok');
   $('fix').replaceChildren(...[...errs].sort((a, b) => a - b).map(i => { const p = el('span', 'en'); p.append(lastBad[i] ? el('del', '', lastBad[i]) : '', ' ', el('b', '', T[i])); return p; }));
   $('ar').textContent = cur.ar; errs = new Set(); face(); save(); LS.set('cur', null); bar(); stats();
@@ -285,6 +292,66 @@ $('show').onclick = () => {
 inp.addEventListener('input', () => { finalCheck = false; closePop(); type(); if (!done && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
 for (const ev of ['paste', 'drop']) inp.addEventListener(ev, e => { e.preventDefault(); note('هنا بس كتابة بالإيد، حتى تتعلم الإملاء.', 'no'); });
 
+// ---- the photo window: dark while the sentence is still a riddle, lit once it is seen or solved
+let shown = null;
+async function picture(again) {
+  const s = cur, page = $('page'), fig = $('pic');
+  const want = set.photos && !s.word && Pics.words(s.en).length > 0;
+  page.classList.toggle('pic', want); if (!want) { shown = null; return; }
+  if (shown !== s.id || again) {
+    shown = s.id; fig.classList.remove('lit'); $('im').removeAttribute('src'); $('ia').textContent = ''; $('ix').hidden = true;
+    const p = await Pics.find(s.en); if (cur !== s) return;
+    if (!p) return page.classList.remove('pic');
+    fig.p = p; $('im').src = p.src;
+  }
+  const reveal = done || peeked || set.mode === 'copy';
+  if (!fig.p || shown !== s.id) return;
+  if (reveal && $('im').getAttribute('src')) { $('im').alt = fig.p.title; $('ia').href = fig.p.page; $('ia').textContent = fig.p.title + '، ويكيبيديا'; $('ix').hidden = false; if ($('im').complete && $('im').naturalWidth) fig.classList.add('lit'); }
+}
+$('im').onload = () => { if (done || peeked || set.mode === 'copy') $('pic').classList.add('lit'); };
+$('im').onerror = () => { if ($('im').getAttribute('src')) $('page').classList.remove('pic'); };
+$('ix').onclick = () => { if ($('pic').p) { Pics.hide($('pic').p.w); picture(true); } inp.focus(); };
+
+// ---- the word card: where its spelling is tricky, its meaning, its relatives and other sentences that use it
+function marked(w) { const p = el('p', 'big en'); let at = 0; for (const m of w.matchAll(TRICKY)) { p.append(w.slice(at, m.index), el('mark', '', m[0])); at = m.index + m[0].length; } p.append(w.slice(at)); return p; }
+function family(w) {
+  const st = w.replace(/(ations?|ments?|ness|ingly|ally|ily|ly|ings?|ers?|ed|ies|es|s|ful|less|able|ive|ion|ity|y|e)$/, ''); if (st.length < 5) return [];
+  return Object.keys(GLOSS).filter(x => x !== w && x.startsWith(st) && x.length <= st.length + 6 && !x.includes("'") && x !== w + 's').sort((a, b) => a.length - b.length).slice(0, 6);
+}
+function card(w) {
+  const d = $('card'), top = el('div', 'line'), say = el('button', 'go', 'اسمعها'), slow = el('button', '', 'ببطء'), shut = el('button', '', 'سد');
+  say.onclick = () => speak(w, .85); slow.onclick = () => speak(w, .5); shut.onclick = () => d.close(); top.append(say, slow, shut);
+  const pic = el('div'); d.replaceChildren(pic, marked(w), el('p', 'mean', GLOSS[w] || 'ما عندي معنى لهاي الكلمة'), top);
+  if (w.match(TRICKY)) d.append(el('p', 'soft', 'الحروف المضوّية هي مكان الغلط المعتاد.'));
+  const mine = S.words[w]; if (mine?.n) d.append(el('p', 'soft', 'غلطت بيها ' + mine.n + (mine.bad ? '، وآخر مرة كتبتها: ' + mine.bad : '')));
+  const fam = family(w); if (fam.length) { const f = el('div', 'fam'); f.append(...fam.map(x => { const b = el('button', 'en', x); b.title = GLOSS[x]; b.onclick = () => card(x); return b; })); d.append(el('h3', '', 'أخواتها'), f); }
+  const re = new RegExp('(^|[^A-Za-z\'])(' + w.replace(/[^a-z']/g, '') + ')(?![A-Za-z\'])', 'i'), ctx = [...BY.values()].filter(s => s.id !== cur.id && s.ar && re.test(s.en)).sort((a, b) => (a.topic === 'g') - (b.topic === 'g') || a.en.length - b.en.length).slice(0, 4);
+  if (ctx.length) d.append(el('h3', '', 'شلون تنكال بجمل ثانية'), ...ctx.map(s => { const m = s.en.match(re), i = m.index + m[1].length, x = el('div', 'ctx'), p = el('p', 'en'); p.append(s.en.slice(0, i), el('mark', '', m[2]), s.en.slice(i + m[2].length)); x.append(p, el('p', 'soft', s.ar)); return x; }));
+  if (!d.open) d.showModal(); d.scrollTop = 0; speak(w, .85);
+  const b = set.photos && Pics.base(w); if (b) Pics.get(b).then(p => { if (p && d.open) { const i = el('img'); i.src = p.src; i.alt = p.title; i.onerror = () => i.remove(); pic.replaceChildren(i); } }).catch(() => {});
+}
+$('card').onclick = e => { if (e.target === $('card')) $('card').close(); };
+$('card').onclose = () => { if (!$('v1').hidden) inp.focus(); };
+
+// ---- say it: the browser writes down what it heard, and missing words are marked
+let rec = null;
+$('mic').onclick = () => {
+  if (rec) return rec.stop();
+  synth?.cancel(); const s = cur, h = $('heard'); rec = new SR(); rec.lang = 'en-US'; rec.maxAlternatives = 3; rec.interimResults = false;
+  $('mic').textContent = 'دا أسمعك… احچي'; h.replaceChildren();
+  rec.onresult = e => {
+    if (cur !== s) return;
+    const T = E.words(s.en), keys = T.map(w => E.key(w).k); let best = null;
+    for (const a of e.results[0]) { const got = E.words(a.transcript).map(w => E.key(w).k), hit = keys.map(() => false); let j = 0; keys.forEach((k, i) => { const at = got.indexOf(k, j); if (at >= 0 && at - j < 4) { hit[i] = true; j = at + 1; } }); const n = hit.filter(Boolean).length; if (!best || n > best.n) best = { n, hit, text: a.transcript }; }
+    const p = el('p', 'en'); T.forEach((w, i) => p.append(i ? ' ' : '', el(best.hit[i] ? 'b' : 'i', '', w)));
+    h.replaceChildren(el('p', '', best.n === T.length ? 'لفظك واضح، انسمعت كل الكلمات.' : 'انسمعت ' + best.n + ' من ' + T.length + ' كلمة. أعد الكلمات الحمراء.'), p);
+    if (best.n < T.length) h.append(el('p', 'soft', 'المتصفح سمع: ' + best.text)); else Scene.spark();
+  };
+  rec.onerror = e => { h.replaceChildren(el('p', 'soft', { 'not-allowed': 'المتصفح ما عنده سماح للمايك. اسمح بيه من يم عنوان الموقع.', 'no-speech': 'ما سمعت شي، جرّب مرة ثانية.', network: 'ميزة الصوت تحتاج انترنت، وتشتغل أحسن بـ Chrome.', 'audio-capture': 'ما لگيت مايك.' }[e.error] || 'ما اشتغلت ميزة الصوت بهذا المتصفح. جرّب Chrome.')); };
+  rec.onend = () => { rec = null; $('mic').textContent = 'احچيها بصوتك'; };
+  try { rec.start(); } catch { rec = null; $('mic').textContent = 'احچيها بصوتك'; }
+};
+
 // ---- meanings on hover
 const src = $('src');
 function tip(x) {
@@ -294,7 +361,7 @@ src.addEventListener('pointerover', e => { $('ar').textContent = cur.ar; if (e.t
 src.addEventListener('pointerleave', () => { hideTip(); if (!done) $('ar').textContent = ''; });
 src.addEventListener('focusin', e => { $('ar').textContent = cur.ar; if (e.target.dataset.w != null) tip(e.target); });
 src.addEventListener('focusout', () => { hideTip(); if (!done) $('ar').textContent = ''; });
-src.addEventListener('click', e => { if (e.target.dataset.w != null) speak(E.words(cur.en)[e.target.dataset.i], .75); });
+src.addEventListener('click', e => { const x = e.target; if (x.dataset.w == null) return; if (x.className === 'hole') speak(E.words(cur.en)[x.dataset.i], .75); else { hideTip(); card(x.dataset.w); } });
 addEventListener('scroll', () => { hideTip(); closePop(); }, { passive: true });
 
 // ---- controls
@@ -302,11 +369,13 @@ $('next').onclick = submit;
 $('say').onclick = $('e1').onclick = () => { speak(cur.en); inp.focus(); };
 $('e2').onclick = () => { speak(cur.en, .55); inp.focus(); };
 $('e3').onclick = () => { $('ar').textContent = cur.ar || 'هاي الجملة بعدها ما مترجمة.'; inp.focus(); };
-$('peek').onclick = () => { peeked = true; $('ar').textContent = ''; face(); inp.focus(); };
+$('peek').onclick = () => {
+  if (flash()) { looks++; clearTimeout(lookTimer); lookTimer = setTimeout(() => { lookTimer = 0; fade(); }, 2500); fade(); return inp.focus(); }
+  peeked = true; $('ar').textContent = ''; face(); inp.focus(); };
 $('skip').onclick = () => { if (cur.word && drill && !errs.size && !peeked) { drill.left.push(cur.en); return start(); } passed.add(cur.id); if (errs.size || peeked) { record(false); errs = new Set(); save(); } start(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closePop(); hideTip(); return; }
-  if ($('v1').hidden) return;
+  if ($('v1').hidden || $('card').open) return;
   if (e.key === 'F2') { e.preventDefault(); speak(cur.en); }
   if (e.key === 'F4' && !e.altKey) { e.preventDefault(); speak(cur.en, .55); }
   if (e.key === 'Enter' && !e.isComposing && (e.target === inp || e.target === document.body)) { e.preventDefault(); if (!e.repeat) submit(); }
@@ -317,7 +386,8 @@ function seg(id, key) {
   paint();
 }
 seg('mode', 'mode'); seg('lvl', 'lvl'); seg('topic', 'topic');
-for (const k of ['strict', 'auto']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (!done) type(); }; }
+for (const k of ['strict', 'auto', 'photos']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (k === 'photos') picture(); else if (!done) type(); }; }
+$('phl').hidden = !Pics.on; $('mch').hidden = !SR;
 $('voice').onchange = () => { set.voice = $('voice').value; LS.set('set', set); speak('This is how I sound.'); };
 
 // ---- counters and the review page
@@ -332,7 +402,7 @@ function stats() {
   $('n1').textContent = t.g; $('n2').textContent = typed; $('n3').textContent = e;
   $('n4').textContent = typed ? Math.max(0, Math.round(100 * (1 - Math.min(e, typed) / typed))) + '%' : '–';
   const g = goal(), n = Math.min(t.c, g), run = streak();
-  $('g1').textContent = t.c >= g ? 'كملت هدف اليوم (' + t.c + ' جملة)' : 'هدف اليوم: ' + t.c + ' من ' + g + ' جملة'; $('g2').style.width = 100 * n / g + '%'; $('g3').textContent = run > 1 ? run + ' أيام ورا بعض' : run ? 'أول يوم بالسلسلة' : '';
+$('g1').textContent = t.c >= g ? 'المدينة كلها ضاوية! ' + t.c + ' جملة اليوم' : t.c ? 'وصّلت الكهرباء لـ ' + t.c + ' من ' + g : 'المدينة طافية. اكتب أول جملة وشغّلها'; $('g3').textContent = run > 1 ? run + ' أيام ورا بعض' : ''; Scene.set(n / g);
   const d = due().length; $('due').hidden = !d; $('due').textContent = d;
 }
 const dots = (n, of) => { const s = el('span', 'dots'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', n + ' من ' + of); for (let i = 0; i < of; i++) s.append(el('i', i < n ? 'f' : '')); return s; };
@@ -355,7 +425,7 @@ function review() {
   $('dr').hidden = !hard().length;
   const ws = Object.entries(S.words).sort((a, b) => (a[1].ok >= E.WORD_OK) - (b[1].ok >= E.WORD_OK) || b[1].n - a[1].n).slice(0, 200);
   $('wl').replaceChildren(...(ws.length ? ws.map(([w, x]) => {
-    const r = el('div', 'row'), b = el('button', 'en', w); b.onclick = () => speak(w, .7); b.title = 'اسمعها';
+    const r = el('div', 'row'), b = el('button', 'en', w); b.onclick = () => card(w); b.title = 'افتح بطاقتها';
     const bad = el('div'); if (x.bad) bad.append(el('small', '', 'كتبتها '), el('del', 'en', x.bad));
     r.append(cell(b), el('div', '', GLOSS[w] || ''), bad, cell(dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK), ' ', el('small', '', 'أخطاء: ' + x.n))); return r;
   }) : [el('p', '', 'أي كلمة تغلط بيها تنضاف هنا ويا معناها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
@@ -500,6 +570,7 @@ $('b2').onclick = async () => { try { await saver(await pack()); $('bs').style.c
 $('b3').onclick = () => $('bt').value.trim() ? restore($('bt').value) : $('bt').focus();
 $('bf').onchange = async () => { const f = $('bf').files[0]; if (f) await restore(await f.text()); $('bf').value = ''; };
 
+Scene.mount($('city'));
 const was = LS.get('cur', null);
 load(was && BY.get(was.id) || pick(), was && BY.has(was.id) ? was.draft : '');
 stats(); connect().catch(() => sync('محفوظ على هاي الحاسبة بس'));
