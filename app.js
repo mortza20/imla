@@ -118,13 +118,13 @@ function speak(t, rate = .92) {
 }
 
 // ---- the sentence on the page
-// Only listening is a test: nothing turns red until the sentence is handed in, and only then are mistakes kept.
-// Copying, glimpse and gaps show the text, so they are practice: instant red, nothing recorded.
+// Listening, glimpse and gaps are tests: nothing turns red until the sentence is handed in, and only then are mistakes kept.
+// Copying shows the text, so it is practice: instant red, nothing recorded.
 let ask = null, cur, errs, lastBad, peeked, done, graded, warned, isRev, queue = [], res, finalCheck = false;
 const inp = $('inp'), mir = $('mir');
 const hard = () => Object.keys(S.words).filter(w => S.words[w].ok < E.WORD_OK);
 const due = () => Object.entries(S.rev).filter(([id, r]) => r.b < E.MASTER && r.d <= dayNum() && BY.has(id)).sort((a, b) => a[1].d - b[1].d).map(x => x[0]);
-const passed = new Set(), hearing = () => cur?.word || set.mode === 'hear', quiet = () => hearing() && !graded && !peeked && !done;
+const passed = new Set(), hearing = () => cur?.word || set.mode === 'hear', testing = () => cur?.word || set.mode !== 'copy', quiet = () => testing() && !graded && !peeked && !done;
 const setMode = m => { set.mode = m; LS.set('set', set); for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.v === m); };
 const near = id => { const r = $(id).getBoundingClientRect(); return r.top < innerHeight * 1.6 && r.bottom > -innerHeight; };
 const here = () => { const r = $('v1').getBoundingClientRect(); return r.top < innerHeight * .6 && r.bottom > innerHeight * .4; };
@@ -134,13 +134,13 @@ function pick() {
   while (queue.length) { const s = BY.get(queue.shift()); if (s) return s; }
   const T = TEXTS.get(set.text);
   if (T) {
-    const mine = new Set(T.ids), d = set.mode === 'hear' ? due().filter(id => mine.has(id) && id !== cur?.id) : []; if (d.length) return BY.get(d[0]);
+    const mine = new Set(T.ids), d = set.mode !== 'copy' ? due().filter(id => mine.has(id) && id !== cur?.id) : []; if (d.length) return BY.get(d[0]);
     let left = T.ids.filter(id => !S.seen[id] && id !== cur?.id); const now = left.filter(id => !passed.has(id));
     if (now.length) return BY.get(now[0]);
     if (left.length) { passed.clear(); return BY.get(left[0]); }
     return BY.get(T.ids[(T.ids.indexOf(cur?.id) + 1) % T.ids.length]);
   }
-  const d = set.habit || set.mode !== 'hear' ? [] : due().filter(id => id !== cur?.id); if (d.length) return BY.get(d[0]);
+  const d = set.habit || set.mode === 'copy' ? [] : due().filter(id => id !== cur?.id); if (d.length) return BY.get(d[0]);
   const fits = s => set.habit ? s.id !== cur?.id && E.words(s.en).some(w => has(set.habit, E.key(w).k)) : s.id !== cur?.id && (set.lvl === '0' || s.l === +set.lvl);
   let pool = ALL.filter(s => fits(s) && (set.habit || set.topic === 'all' || s.topic === set.topic));
   const fresh = pool.filter(s => !S.seen[s.id]); if (fresh.length) pool = fresh;
@@ -174,7 +174,7 @@ function source() {
 const TOPIC = { a: 'بأسلوب', v: 'Valorant', f: 'Fallout Shelter', g: 'جمل عامة' };
 function load(s, draft = '') {
   cur = s; looks = 0; graded = warned = false; clearTimeout(lookTimer); lookTimer = 0; $('heard').replaceChildren(); errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
-  isRev = set.mode === 'hear' && !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
+  isRev = set.mode !== 'copy' && !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
   closePop(); hideTip(); $('fix').replaceChildren(); note('');
   $('tag').textContent = s.word ? 'اسمع الكلمة واكتبها' : (s.topic === 't' ? 'من نصوصي' : ['', 'B1', 'B2', 'C1'][s.l] + '، ' + TOPIC[s.topic] + (s.who ? ' ' + s.who : '')) + (isRev ? '، مراجعة: غلطت بيها قبل' : '');
   s.holes = holes(s);
@@ -234,7 +234,7 @@ const zero = () => S.prefs.zero?.t || 0, era = () => zero() ? '_' + zero().toStr
 function record() {
   graded = true;
   const T = E.words(cur.en), now = Date.now(), seenW = new Set(), extra = res.tokens.filter(o => o.issue === 'extra').length;
-  if (!hearing()) { S.seen[cur.id] = 1; bump({ c: 1, w: T.length }); return true; }
+  if (!testing()) { S.seen[cur.id] = 1; bump({ c: 1, w: T.length }); return true; }
   errs = new Set(); lastBad = {};
   if (!peeked) { for (const o of res.tokens) if (o.issue === 'wrong') { errs.add(o.t); lastBad[o.t] = o.raw; } res.state.forEach((x, i) => x === 'skip' && errs.add(i)); }
   const clean = !errs.size && !extra && !peeked;
@@ -260,9 +260,9 @@ function kept() { save(); LS.set('cur', null); bar(); stats(); if (near('v2')) r
 function finish() {
   const late = graded, T = E.words(cur.en), clean = late ? false : record(), r = S.rev[cur.id];
   done = true; inp.readOnly = true; closePop(); hit(); Stage.bad([]); Stage.finish();
-  if (!hearing()) note(set.mode === 'flash' && !peeked ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : 'صح.', 'ok');
+  if (!testing()) note('صح.', 'ok');
   else if (cur.word) note(clean ? 'صح.' : 'هاي الكلمة ترجعلك بآخر الجولة.', 'ok');
-  else if (clean) note(isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
+  else if (clean) note(set.mode === 'flash' ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
   else note(peeked && !late ? 'كملت، بس لأنك كشفت الجملة راح ترجعلك باچر.' : 'صحّحتها. راح ترجعلك باچر حتى تثبت.', 'ok');
   $('fix').replaceChildren(...[...errs].sort((a, b) => a - b).map(i => { const p = el('span', 'en'); p.append(lastBad[i] ? el('del', '', lastBad[i]) : '', ' ', el('b', '', T[i])); return p; }));
   $('ar').textContent = cur.ar; face(); kept();
@@ -270,7 +270,7 @@ function finish() {
 function submit() {
   if (done) return start();
   const first = quiet(), empty = !inp.value.trim();
-  if (empty) note(first ? 'اسمعها واكتبها أول.' : 'اكتب الجملة على السطر أول.', 'no');
+  if (empty) note(first && hearing() ? 'اسمعها واكتبها أول.' : 'اكتب الجملة على السطر أول.', 'no');
   else if (/[\u0600-\u06ff]/.test(inp.value)) type();
   else {
     finalCheck = true; res = E.check(inp.value, cur.en, { strict: set.strict && !cur.word, final: true });
@@ -395,7 +395,7 @@ addEventListener('keydown', e => {
 });
 function seg(id, key) {
   const paint = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === set[key]); };
-  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && v !== 'hear' && !done && !inp.value) { $('ar').textContent = ''; face(); type(); inp.focus({ preventScroll: true }); } else start(); };
+  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && v === 'copy' && !done && !inp.value) { $('ar').textContent = ''; face(); type(); inp.focus({ preventScroll: true }); } else start(); };
   paint();
 }
 seg('mode', 'mode');
@@ -413,7 +413,7 @@ function streak() { let n = 0; const d = new Date(); if (!reached('h:' + dayKey(
 $('goal').onchange = () => { S.prefs.goal = { v: +$('goal').value, t: Date.now() }; hit(); save(); stats(); };
 function stats() {
   $('goal').value = goal();
-  const t = sum(dayKey()), typed = t.w + (done || !cur || hearing() ? 0 : (res?.state.filter(s => s === 'ok').length || 0));
+  const t = sum(dayKey()), typed = t.w + (done || !cur || testing() ? 0 : (res?.state.filter(s => s === 'ok').length || 0));
   $('n1').textContent = t.g; $('n2').textContent = typed; $('n3').textContent = t.e;
   $('n4').textContent = t.h ? Math.round(100 * (1 - Math.min(t.e, t.h) / t.h)) + '%' : '–';
   const g = goal(), n = Math.min(t.c, g), run = streak();
@@ -454,13 +454,13 @@ function review() {
     b.append(el('span', 'en', w)); b.title = 'افتح بطاقتها'; r.onclick = () => card(w); r.onpointerenter = () => spellOut(w);
     info.append((GLOSS[w] || '') + '، أخطاء: ' + x.n); if (x.bad) info.append('، كتبتها ', el('del', 'en', x.bad));
     r.append(pic, cell(b, info), cell(dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK), quick('احذفها', () => dropWords([w])))); return r;
-  }) : [el('p', '', 'أي كلمة تطلع غلط بعد ما تخلص جملة بـ "أسمع وأكتب" تنضاف هنا ويا معناها وصورتها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
+  }) : [el('p', '', 'أي كلمة تطلع غلط بعد ما تخلص الجملة (بكل الأوضاع ما عدا "أشوف وأكتب") تنضاف هنا ويا معناها وصورتها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
   if (wm) $('wl').append(wm);
   spellOut(ws[0]?.[0] || 'necessary', !ws.length);
   $('sl').replaceChildren(...(open.length ? open.slice(0, 8).map(([id, r]) => {
     const x = el('div', 'st'), n = r.d - today;
     x.append(cell(dots(r.b, E.MASTER), ' ', el('small', '', n <= 0 ? 'اليوم' : n === 1 ? 'باچر' : 'بعد ' + n + ' أيام')), el('div', 'en', BY.get(id).en), quick('احذفها من المراجعة', () => dropRev([id]))); return x;
-  }) : [el('p', '', 'الجملة اللي تغلط بيها بالسماع ترجعلك بعد يوم، بعدين 3 أيام، وبعدين 7 و14. إذا غلطت بيها مرة ثانية ترجع من البداية.')]));
+  }) : [el('p', '', 'الجملة اللي تغلط بيها ترجعلك بعد يوم، بعدين 3 أيام، وبعدين 7 و14. إذا غلطت بيها مرة ثانية ترجع من البداية.')]));
   const L = []; for (let i = 13; i >= 0; i--) { const t = new Date(); t.setDate(t.getDate() - i); L.push([t.getDate(), sum(dayKey(t)).c]); }
   const top = Math.max(1, ...L.map(x => x[1]));
   $('days').replaceChildren(...L.map(([n, c]) => { const x = el('div'), s = el('s'); s.style.height = c / top * 110 + 'px'; x.append(el('span', '', c || ''), s, el('span', '', n)); return x; }));
@@ -504,7 +504,7 @@ $('fwt').onclick = () => { const l = favList('f:w:'); drill = { name: 'كلما�
 function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 5) favs(); if (n === 4) $('opts').open = true; if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
 for (const i of [1, 2, 5, 3, 4]) $('t' + i).onclick = () => view(i);
 $('dr').onclick = () => { const w = hard().sort((a, b) => S.words[a].ok - S.words[b].ok || S.words[b].n - S.words[a].n || Math.random() - .5).slice(0, 10); drill = { left: w, total: w.length, first: 0, missed: new Set() }; $('ds').textContent = ''; view(1); start(); };
-$('rn').onclick = () => { drill = null; set.text = set.habit = ''; setMode('hear'); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); view(1); start(); };
+$('rn').onclick = () => { drill = null; set.text = set.habit = ''; setMode(set.mode === 'copy' ? 'hear' : set.mode); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); view(1); start(); };
 
 // ---- pasted texts
 let parsed = [], cntTimer = 0, job = null;
