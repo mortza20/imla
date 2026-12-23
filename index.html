@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>إملاء إنجليزي</title>
+<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. The learner copies or listens to a sentence and types it on ruled notebook lines; wrong letters turn red at once, and clicking the red shows the correct word. Mistakes come back on a spaced-repetition schedule, with Arabic meanings on hover, counters and a list of hard words. A pasted YouTube transcript can be turned into its own test. Also has gap sentences, a hard-word drill, error patterns, a daily goal and backup. Similar to a typing tutor or flashcard app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Readex+Pro:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1430);--ink:light-dark(#15193a,#eef0ff);--soft:light-dark(#565c80,#a9b0d6);--cover:light-dark(#2447d8,#1a2f96);--rule:light-dark(#b9c8f5,#33407c);--mist:light-dark(#eef2ff,#182150);--act:light-dark(#2447d8,#8ea5ff);--onact:light-dark(#fff,#0e1430);--red:light-dark(#d3122e,#ff7285);--redbg:light-dark(#ffd9de,#5d1628);--ok:light-dark(#0a7a45,#5fdc9d);--pencil:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",Tahoma,sans-serif;overflow-x:clip}
+.w{max-width:1120px;margin:0 auto;padding-inline:max(4vw,16px)}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1.5px solid var(--rule);background:var(--bg);padding:6px 16px;cursor:pointer}
+button:hover{border-color:var(--act)}:focus-visible{outline:3px solid var(--pencil);outline-offset:2px}
+.go{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:600}
+.en{font-family:Andika,Verdana,sans-serif;direction:ltr;unicode-bidi:isolate}
+h1,h2,p{margin:0}h2{font-size:22px;line-height:1.3;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--cover);color:#fff}
+header .w{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:14px 0}
+h1{font-size:32px;line-height:1.05;font-weight:600}
+#sync{font-size:14px;margin-inline-start:auto}#acct{background:none;color:#fff;border-color:#fff}
+nav{display:flex;gap:4px;width:100%}
+nav button{background:none;border:0;color:#fff;border-radius:10px 10px 0 0;padding-inline:20px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+#due{background:var(--pencil);color:#15193a;border-radius:9px;padding:1px 8px;font-size:14px;margin-inline-start:6px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-block:18px 6px}
+.nums div{font-size:14px;color:var(--soft)}.nums b{display:block;font-size:30px;line-height:1.1;font-weight:600;color:var(--ink)}
+.nums .r b{color:var(--red)}.nums .g b{color:var(--ok)}
+</style>
+<header><div class="w"><h1>إملاء</h1><span id="sync" role="status"></span><button id="acct" hidden></button>
+<nav role="tablist"><button id="t1" role="tab" aria-selected="true">التمرين</button><button id="t3" role="tab" aria-selected="false">نصوصي</button><button id="t2" role="tab" aria-selected="false">أخطائي<span id="due" hidden></span></button></nav></div></header>
+
+<main id="v1">
+<div class="w nums" aria-label="عدادات اليوم"><div class="g"><b id="n1">0</b>جمل صحيحة اليوم</div><div><b id="n2">0</b>كلمات كتبتها</div><div class="r"><b id="n3">0</b>أخطاء اليوم</div><div><b id="n4">–</b>الدقة</div></div>
+<style>
+.goal{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:6px 16px;align-items:center;padding-block:8px 2px;font-size:15px}
+.goal .meter{margin:0}.goal b{font-weight:600}
+.meter{height:10px;border-radius:5px;background:var(--mist);overflow:hidden;margin-block:8px}.meter i{display:block;height:100%;background:var(--ok)}
+.hole{color:var(--act);letter-spacing:1px;overflow-wrap:anywhere}
+</style>
+<div class="w goal"><span id="g1"></span><div class="meter"><i id="g2"></i></div><b id="g3"></b></div>
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:10px 14px}
+.seg{display:flex;border:1.5px solid var(--rule);border-radius:10px;overflow:auto hidden;max-width:100%}
+.seg button{border:0;border-radius:0;padding-inline:14px;white-space:nowrap}.seg [aria-pressed=true]{background:var(--act);color:var(--onact);font-weight:600}
+#intext{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}#tt{font-weight:600;overflow-wrap:anywhere}
+#notr{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-block:4px 8px}#notr a{color:var(--act);min-height:44px;display:inline-flex;align-items:center}
+.page{background:var(--bg);border-block:1.5px solid var(--rule);position:relative}
+.page::before{content:"";position:absolute;inset-block:0;left:max(2vw,8px);width:2px;background:var(--red);opacity:.45}
+.page .w{padding-block:20px 22px}
+#tag{font-size:14px;color:var(--soft);min-height:24px}
+#src{font-size:28px;line-height:56px;text-align:left;font-kerning:none;margin:0}
+#src span{border-radius:6px;cursor:help}#src span:hover,#src span:focus{background:var(--pencil);color:#15193a}
+#ear{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;min-height:84px}
+#ar{min-height:30px;font-size:17px;color:var(--soft)}
+#pad{position:relative;direction:ltr;margin-top:6px;background:repeating-linear-gradient(transparent 0 54px,var(--rule) 54px 56px)}
+#mir,#inp{font:400 28px/56px Andika,Verdana,sans-serif;font-kerning:none;font-variant-ligatures:none;letter-spacing:0;white-space:pre-wrap;overflow-wrap:break-word;padding:0 2px;margin:0;border:0;width:100%;text-align:left}
+#mir{min-height:112px;color:var(--ink)}
+#inp{position:absolute;inset:0;height:100%;background:none;color:transparent;caret-color:var(--act);resize:none;overflow:hidden;outline:0}
+#inp::selection{background:color-mix(in srgb,var(--act) 28%,transparent)}
+#pad:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--act) 25%,transparent);border-radius:4px}
+.bad{color:var(--red);text-decoration:underline wavy 2px;text-underline-offset:7px}.bad i{font-style:normal;background:var(--redbg);border-radius:3px}
+.gap{position:relative}.gap::before{content:"";position:absolute;left:-6px;top:4px;height:1.1em;border-left:4px solid var(--red)}
+#msg{min-height:30px;margin-top:10px;font-weight:500}#msg.ok{color:var(--ok);font-size:20px}#msg.no{color:var(--red)}
+#fix{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:4px}#fix del{color:var(--red)}#fix b{color:var(--ok)}
+.pop{position:fixed;z-index:9;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;max-width:min(320px,92vw);font-size:16px;line-height:1.5;box-shadow:0 6px 18px #0004}
+.pop b{font-size:22px;display:block}.pop button{background:none;color:inherit;border-color:currentColor;margin-top:6px}
+#tip{pointer-events:none}
+#bt{font:14px/1.5 monospace;color:inherit;background:var(--bg);border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;width:100%;min-height:90px;resize:vertical}
+.soft{color:var(--soft);font-size:15px}.line{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.pick{display:flex;align-items:center;min-height:44px;border:1.5px solid var(--rule);background:var(--bg);border-radius:10px;padding-inline:16px;cursor:pointer;position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.pick:focus-within{outline:3px solid var(--pencil)}
+details{padding-block:14px 30px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}summary::before{content:"+";margin-inline-end:8px;font-size:20px}details[open] summary::before{content:"−"}
+.opt{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}.opt label{display:flex;gap:8px;align-items:center;min-height:44px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--act)}
+kbd{border:1.5px solid var(--rule);border-radius:6px;padding:1px 7px;font:14px Andika,sans-serif}
+@media(max-width:600px){#src,#mir,#inp{font-size:22px}.nums b{font-size:24px}.nums div{font-size:13px}}
+</style>
+<div class="w bar"><div class="seg" id="mode" role="group" aria-label="طريقة التمرين"><button data-v="copy">أشوف وأكتب</button><button data-v="gap">فراغات</button><button data-v="hear">أسمع وأكتب</button></div>
+<div id="intext" hidden><b id="tt"></b><button id="tx">رجوع للجمل العادية</button></div>
+<div class="seg" id="lvl" role="group" aria-label="المستوى"><button data-v="0">الكل</button><button data-v="1">B1</button><button data-v="2">B2</button><button data-v="3">C1</button></div>
+<div class="seg" id="topic" role="group" aria-label="الموضوع"><button data-v="all">خليط</button><button data-v="v">Valorant</button><button data-v="f">Fallout Shelter</button><button data-v="g">عام</button></div></div>
+<section class="page"><div class="w">
+<p id="tag"></p>
+<p id="src" class="en" lang="en"></p>
+<div id="ear" hidden><button class="go" id="e1">اسمع الجملة</button><button id="e2">اسمعها ببطء</button><button id="e3">شنو معناها؟</button></div>
+<p id="ar"></p>
+<p id="notr" hidden><button id="ask" hidden>ترجمها بـ Claude</button><a id="gt" target="_blank" rel="noopener">افتحها بترجمة Google</a></p>
+<div id="pad"><div id="mir" aria-hidden="true"></div><textarea id="inp" lang="en" aria-label="اكتب الجملة هنا" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-gramm="false"></textarea></div>
+<p id="msg" role="status"></p><div id="fix"></div>
+<div class="bar" style="padding-bottom:0"><button class="go" id="next">تحقّق</button><button id="say">اسمع</button><button id="show">اكشف الصح لأول خطأ</button><button id="peek">اكشف الجملة</button><button id="skip">غيرها</button></div>
+</div></section>
+<details class="w"><summary>الصوت والإعدادات والاختصارات</summary><div class="opt">
+<label>الصوت <select id="voice"></select></label>
+<label>هدفي اليومي <select id="goal"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select> جملة</label>
+<label><input type="checkbox" id="strict">حاسبني على الحروف الكبيرة والنقاط والفوارز</label>
+<label><input type="checkbox" id="auto">اقرأ الجملة تلقائياً بوضع "أشوف وأكتب"</label>
+<span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Esc</kbd> سد المربع</span></div></details>
+<details class="w" id="bk" style="padding-top:0"><summary>النسخ الاحتياطي</summary>
+<p class="soft">النسخة بيها تقدمك وأخطاؤك ونصوصك كلها. استرجاعها بحاسبة ثانية يندمج ويا الموجود هناك وما يمسح شي.</p>
+<div class="line" style="margin-block:12px 20px"><button class="go" id="b1">انسخ الكود</button><button id="b2" hidden>نزّل ملف</button><span id="bs" role="status"></span></div>
+<textarea id="bt" aria-label="كود النسخة الاحتياطية" placeholder="الصق كود النسخة هنا حتى تسترجعها" spellcheck="false" autocomplete="off"></textarea>
+<div class="line" style="margin-top:12px"><button id="b3">استرجع من الكود</button><label class="pick">استرجع من ملف<input type="file" id="bf" accept=".txt,text/plain"></label></div></details>
+</main>
+
+<style>
+#v2{padding-block:26px 40px}#v2 section{margin-bottom:38px}#v2 h2{margin-bottom:12px}
+.call{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;background:var(--mist);border-radius:14px;padding:18px 20px}
+.call p{flex:1 1 260px;font-size:18px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,1.2fr) auto;gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1.5px solid var(--rule)}
+.row .en{font-size:20px;text-align:right}.row del{color:var(--red)}.row small{font-size:14px;color:var(--soft)}
+.st{grid-template-columns:minmax(0,1fr) auto}.st .en{text-align:left;font-size:18px;order:2}
+.dots{display:inline-flex;gap:4px;direction:ltr}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ok)}.dots i.f{background:var(--ok)}
+#days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:170px}
+#days div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}
+#days s{display:block;background:var(--act);border-radius:4px 4px 0 0;min-height:2px}
+.hb{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto;gap:4px 18px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--rule)}.hb .meter i{background:var(--red)}.hb p{font-size:15px;color:var(--soft)}
+@media(max-width:600px){.hb{grid-template-columns:minmax(0,1fr) auto}.hb>:nth-child(2){grid-row:2;grid-column:1/-1}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.st{grid-template-columns:minmax(0,1fr)}.st .en{order:0}}
+footer{border-top:1.5px solid var(--rule);padding-block:16px 28px;font-size:14px;color:var(--soft)}footer a{color:var(--act)}
+</style>
+<main id="v2" class="w" hidden>
+<section><div class="call"><p id="cl"></p><button class="go" id="rn">راجع أخطائي هسه</button></div></section>
+<section id="hs"><h2>وين تغلط أكثر شي</h2><div id="hl"></div></section>
+<section><div class="line" style="margin-bottom:12px"><h2 style="margin:0">كلماتي الصعبة</h2><button class="go" id="dr">درّبني عليها</button><span id="ds" role="status"></span></div><div id="wl"></div></section>
+<section><h2>جمل راجعة عليك</h2><div id="sl"></div></section>
+<section><h2>جمل كملتها بآخر 14 يوم</h2><div id="days"></div></section>
+</main>
+<style>
+#v3{padding-block:26px 40px}#v3 h2{margin-bottom:6px}
+#form{display:grid;gap:12px;background:var(--mist);border-radius:14px;padding:20px;margin-bottom:34px}
+#form input[type=text],#raw{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;width:100%}
+#raw{direction:ltr;text-align:left;min-height:220px;resize:vertical;font-family:Andika,Verdana,sans-serif}
+#raw::placeholder{direction:rtl;text-align:right;font-family:"Readex Pro",Tahoma,sans-serif;color:var(--soft)}
+.line label{display:flex;gap:8px;align-items:center;min-height:44px}
+.txt{border-bottom:1.5px solid var(--rule);padding-block:16px}.txt h3{margin:0;font-size:19px;font-weight:600;overflow-wrap:anywhere}
+.txt ol{direction:ltr;text-align:left;max-height:380px;overflow:auto;padding-inline-start:3.2em;margin:8px 0}.txt li{padding-block:5px}.txt li p{direction:rtl;text-align:right;color:var(--soft);font-size:15px}
+</style>
+<main id="v3" class="w" hidden>
+<div id="form"><h2>أضف ترانسكربت أو أي نص إنجليزي</h2>
+<p class="soft">باليوتيوب: افتح وصف الفيديو، دوس "Show transcript"، حدّد النص كله وانسخه، والصقه هنا. التوقيتات والأقواس مثل [Music] تنمسح وحدها.</p>
+<input type="text" id="ttl" maxlength="120" placeholder="اسم الفيديو (اختياري)" aria-label="اسم الفيديو" autocomplete="off">
+<textarea id="raw" lang="en" spellcheck="false" aria-label="النص" placeholder="الصق الترانسكربت هنا، حتى لو 10 صفحات أو أكثر"></textarea>
+<div class="line"><label id="trl"><input type="checkbox" id="trn" checked><span id="trt">ترجم الجمل للعربي بـ Claude (ينحسب من استخدام حسابك)</span></label><label class="pick">أو افتح ملف (txt، srt، vtt)<input type="file" id="file" accept=".txt,.srt,.vtt,text/plain"></label></div>
+<div class="line"><button class="go" id="add">اختبار</button><span id="cnt" class="soft" role="status"></span></div></div>
+<h2>نصوصي المحفوظة</h2><p id="trs" class="soft" role="status"></p><div id="tl"></div>
+</main>
+<footer><div class="w">الجمل وترجمتها من <a href="https://tatoeba.org">Tatoeba</a> (CC-BY 2.0) كتبها متطوعون، وجمل الألعاب مكتوبة خصيصاً لهذا البرنامج وليست منقولة من اللعبتين، ومعاني الكلمات من FreeDict وMUSE، فممكن تلگه ترجمة مو دقيقة.</div></footer>
+<div id="tip" class="pop" role="tooltip" hidden></div><div id="pop" class="pop" role="dialog" aria-label="التصحيح" hidden></div>
+<script src="data.js"></script>
+<script src="dict.js"></script>
+<script src="engine.js"></script>
+<script src="transcript.js"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="app.js"></script>
+</body></html>
