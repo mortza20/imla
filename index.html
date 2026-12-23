@@ -1,170 +1,175 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>إملاء إنجليزي</title>
-<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. The learner copies or listens to a sentence and types it below; wrong letters turn red at once and correct words light up a dusk river city, house by house, and clicking the red shows the correct word. Mistakes come back on a spaced-repetition schedule, with Arabic meanings on hover, counters and a list of hard words. A pasted YouTube transcript can be turned into its own test. Also has gap sentences, a hard-word drill, error patterns, a daily goal and backup, a vanishing-sentence mode and a card with photos for each word. Similar to a typing tutor or flashcard app.">
+<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. A 3D keyboard assembles while scrolling and reacts to every typed letter; wrong letters turn red at once and the correct word appears only on request. Has copy, vanishing, gap and listening modes, spaced repetition, a hard-word drill, picture cards, pasted YouTube transcripts and backup. Similar to a typing tutor or flashcard app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Rakkas&family=Readex+Pro:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#190d2e;--ink:#fff6e8;--soft:#cdb8dc;--rule:#4d3269;--mist:#28163f;--act:#35d8c4;--onact:#06292a;--red:#ff6480;--redbg:#6b1735;--ok:#ffdf8a;--pencil:#ffdf8a}
+:root{color-scheme:light;--or:#ff4a1c;--co:#2a35ff;--li:#d9ff3f;--k:#0f0f12;--ink:#0f0f12;--soft:#5a5a66;--rule:#d6d6de;--mist:#f2f2f5;--act:#0f0f12;--onact:#fff;--red:#d80028;--ok:#007a4d}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",Tahoma,sans-serif;overflow-x:clip}
-.w{max-width:1160px;margin:0 auto;padding-inline:max(4vw,16px)}
-button,select{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:1.5px solid var(--rule);background:var(--mist);padding:6px 16px;cursor:pointer}
-button:hover{border-color:var(--act)}:focus-visible{outline:3px solid var(--act);outline-offset:2px}
-.go{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:600}.go:hover{background:#6ff0df}
-.en{font-family:Andika,Verdana,sans-serif;direction:ltr;unicode-bidi:isolate}
-h1,h2,p{margin:0}h2{font:400 32px/1.2 Rakkas,"Readex Pro",sans-serif}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+html{scroll-padding-top:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 Alexandria,Tahoma,sans-serif;overflow-x:clip}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:1;pointer-events:none}
+.w{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+button,select,.pick{font:inherit;color:var(--ink);min-height:44px;border-radius:999px;border:1.5px solid var(--rule);background:transparent;padding:6px 18px;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+button:hover,.pick:hover{background:var(--act);color:var(--onact);border-color:var(--act)}button:active{transform:scale(.96)}
+select{background-color:transparent}select option{color:#0f0f12}
+:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+.go{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:600}.go:hover{background:var(--or);border-color:var(--or);color:#0f0f12}
+.en{font-family:"Atkinson Hyperlegible",Verdana,sans-serif;direction:ltr;unicode-bidi:isolate}
+h1,h2,h3,p{margin:0}h2{font-size:clamp(38px,6.4vw,88px);line-height:1.12;font-weight:800;letter-spacing:-.02em}h3{font-size:24px;font-weight:800;line-height:1.3}
+.soft{color:var(--soft);font-size:15px}.line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.js [data-r]{opacity:0;transform:translateY(46px);transition:opacity .8s,transform .9s cubic-bezier(.2,.8,.2,1)}.js [data-r].in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js [data-r]{opacity:1;transform:none}}
+</style></head><body><script>document.documentElement.classList.add('js')</script>
+<canvas id="gl" aria-hidden="true"></canvas>
 
 <style>
-header{position:relative;height:clamp(310px,43vh,450px);color:#fff;overflow:hidden;background:#5b1f63;display:flex;flex-direction:column}
-#city,#city svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.o{fill:#1c0a2c;transition:fill .5s}.x{fill:#1c0a2c}.on .o{fill:#ffdf8a}.on .x{fill:#5d2a55}.new .o{animation:flick 1.1s}
-@keyframes flick{0%,18%,34%{fill:#1c0a2c}10%,26%,60%{fill:#fff6d8}100%{fill:#ffdf8a}}
-.ref{fill:url(#rf);opacity:0;transition:opacity .9s}.on .ref{opacity:.8}.halo{fill:#ffcf6e;opacity:0;transition:opacity .6s}.on .halo,.halo.on{opacity:.3}
-.stars{animation:tw 5s ease-in-out infinite alternate}@keyframes tw{from{opacity:.55}to{opacity:1}}
-.boat{animation:sail 14s ease-in-out infinite alternate}@keyframes sail{from{transform:translate(-90px,0)}to{transform:translate(40px,3px)}}
-.trip .on .o{animation:trip .45s}@keyframes trip{0%,60%{fill:#ff6480}30%,80%{fill:#1c0a2c}}
-#city::after{content:"";position:absolute;inset:0;background:linear-gradient(#190d2ecc,#190d2e33 38%,#0000 55%)}
-header .w{position:relative;z-index:1;width:100%}.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:14px}
-h1{font:400 clamp(44px,6vw,64px)/1 Rakkas,"Readex Pro",sans-serif;color:#ffdf8a}
-#sync{font-size:14px;margin-inline-start:auto}#acct{background:#190d2eaa;border-color:#fff8}
-#g1{font-size:18px;font-weight:600}#g3{color:#ffdf8a;font-weight:600;font-size:15px}
-.nums{display:flex;flex-wrap:wrap;gap:2px 22px;font-size:15px;margin-top:4px}.nums b{font-size:20px;font-weight:600;margin-inline-end:6px}.nums .r b{color:#ff93a6}.nums .g b{color:#ffdf8a}
-header nav.w{display:flex;gap:4px;margin-top:auto}
-nav button{background:#190d2ebb;border:0;color:#fff;border-radius:16px 16px 0 0;padding-inline:24px;min-height:48px}
-nav button[aria-selected=true]{background:var(--bg);color:#ffdf8a;font-weight:600}
-#due{background:#ffdf8a;color:#2a1240;border-radius:9px;padding:1px 8px;font-size:14px;margin-inline-start:6px}
+#top{position:fixed;z-index:6;inset:14px 0 auto;display:flex;justify-content:center;pointer-events:none}
+#top>div{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;align-items:center;background:#0f0f12;color:#fff;border-radius:28px;padding:5px;max-width:calc(100vw - 20px)}
+#top button{border:0;color:#fff;min-height:44px;padding-inline:18px}#top button:hover{background:#2c2c34}#top [aria-selected=true],#top [aria-selected=true]:hover{background:#fff;color:#0f0f12}
+#due{background:var(--or);color:#0f0f12;border-radius:9px;padding:1px 8px;font-size:14px;font-weight:600;margin-inline-start:6px}
+#sync{font-size:13px;padding-inline:14px;color:#c9c9d4}
+#hero{height:100vh;min-height:560px;background:var(--or);--act:#0f0f12;overflow:clip}
+#hero .w{height:100%;display:flex;flex-direction:column;justify-content:end;padding-bottom:5vh}
+h1{font-size:clamp(64px,14.5vw,230px);line-height:1.05;font-weight:800;letter-spacing:-.035em}
+.sub{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;margin-top:1vh}.sub p{font-size:clamp(18px,2vw,26px);font-weight:500;max-width:24em}.sub .go{font-size:20px;padding:12px 34px;min-height:60px}.sub .go:hover{background:#fff}
 </style>
-<header><div id="city"></div>
-<div class="w"><div class="top"><h1>إملاء</h1><div><span id="g1"></span> <b id="g3"></b></div><span id="sync" role="status"></span><button id="acct" hidden></button></div>
-<div class="nums" aria-label="عدادات اليوم"><span class="g"><b id="n1">0</b>جمل بدون خطأ</span><span><b id="n2">0</b>كلمات</span><span class="r"><b id="n3">0</b>أخطاء</span><span><b id="n4">–</b>الدقة</span></div></div>
-<nav class="w" role="tablist"><button id="t1" role="tab" aria-selected="true">التمرين</button><button id="t3" role="tab" aria-selected="false">نصوصي</button><button id="t2" role="tab" aria-selected="false">أخطائي<span id="due" hidden></span></button></nav></header>
+<header id="top"><div role="tablist"><button id="t1" role="tab" aria-selected="false">التمرين</button><button id="t2" role="tab" aria-selected="false">أخطائي<span id="due" hidden></span></button><button id="t3" role="tab" aria-selected="false">نصوصي</button><span id="sync" role="status"></span><button id="acct" hidden></button></div></header>
+<section id="hero"><div class="w"><h1>اكتبها صح.</h1><div class="sub"><p id="hi">إملاء إنجليزي، والكيبورد يرد عليك بكل حرف.</p><button class="go" id="begin">ابدأ اكتب</button></div></div></section>
 
-<main id="v1">
 <style>
-.meter{height:10px;border-radius:5px;background:#3a2356;overflow:hidden;margin-block:8px}.meter i{display:block;height:100%;background:var(--ok)}
-.hole{color:var(--act);letter-spacing:1px;overflow-wrap:anywhere}
-</style>
-<style>
-.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding-block:16px 14px}
-.seg{display:flex;border:1.5px solid var(--rule);border-radius:12px;background:var(--mist);overflow:auto hidden;max-width:100%}
-.seg button{border:0;border-radius:0;background:none;padding-inline:14px;white-space:nowrap}.seg [aria-pressed=true]{background:var(--act);color:var(--onact);font-weight:600}
+#v1{min-height:100vh;padding-top:84px;background:#fff;overflow:clip}
+#v1 .w{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
+.rowb{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.seg{display:flex;background:var(--mist);border-radius:999px;padding:4px;max-width:100%;overflow:auto hidden}.seg button{border:0;min-height:40px;white-space:nowrap;padding-inline:16px}.seg [aria-pressed=true]{background:#0f0f12;color:#fff;font-weight:600}
 #intext{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}#tt{font-weight:600;overflow-wrap:anywhere}
-#notr{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-block:4px 8px}#notr a{color:var(--act);min-height:44px;display:inline-flex;align-items:center}
-.page .w{padding-block:6px 10px}
-#tag{font-size:14px;color:var(--soft);min-height:24px}
-#src{font-size:32px;line-height:58px;text-align:left;font-kerning:none;margin:0;transition:opacity .5s,filter .5s}#src.gone{opacity:0;filter:blur(9px);pointer-events:none;user-select:none}
-#src span{border-radius:7px;cursor:pointer}#src span:hover,#src span:focus{background:var(--act);color:var(--onact)}
-#ear{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;min-height:84px}
-#ar{min-height:30px;font-size:17px;color:var(--soft)}
-#pad{position:relative;direction:ltr;margin-top:6px;background:repeating-linear-gradient(transparent 0 58px,#6a4488 58px 61px)}
-#mir,#inp{font:400 32px/61px Andika,Verdana,sans-serif;font-kerning:none;font-variant-ligatures:none;letter-spacing:0;white-space:pre-wrap;overflow-wrap:break-word;padding:0 2px;margin:0;border:0;width:100%;text-align:left}
-#mir{min-height:122px;color:#bfa9cf}#mir .ok{color:#ffe9a8;text-shadow:0 0 16px #ffb03acc}
-#inp{position:absolute;inset:0;height:100%;background:none;color:transparent;caret-color:var(--act);resize:none;overflow:hidden;outline:0}
-#inp::selection{background:color-mix(in srgb,var(--act) 28%,transparent)}
-#pad{border-radius:6px}#pad:focus-within{background-color:#23123a}
-.bad{color:var(--red);text-decoration:underline wavy 2px;text-underline-offset:7px}.bad i{font-style:normal;background:var(--redbg);border-radius:3px}
-.gap{position:relative}.gap::before{content:"";position:absolute;left:-6px;top:4px;height:1.1em;border-left:4px solid var(--red)}
-#msg{min-height:30px;margin-top:10px;font-weight:500}#msg.ok{color:var(--ok);font:400 26px/1.3 Rakkas,"Readex Pro",sans-serif}#msg.no{color:var(--red)}
-#fix{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:4px}#fix del{color:var(--red)}#fix b{color:var(--ok)}
-.pop{position:fixed;z-index:9;background:#fff6e8;color:#2a1240;border-radius:12px;padding:8px 14px;max-width:min(320px,92vw);font-size:16px;line-height:1.5;box-shadow:0 6px 18px #0004}
-.pop b{font-size:22px;display:block}.pop button{background:none;color:inherit;border-color:currentColor;margin-top:6px}
-#tip{pointer-events:none}
-#bt{font:14px/1.5 monospace;color:inherit;background:var(--bg);border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;width:100%;min-height:90px;resize:vertical}
-.soft{color:var(--soft);font-size:15px}.line{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.pick{display:flex;align-items:center;min-height:44px;border:1.5px solid var(--rule);background:var(--bg);border-radius:10px;padding-inline:16px;cursor:pointer;position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.pick:focus-within{outline:3px solid var(--pencil)}
-details{padding-block:14px 30px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}summary::before{content:"+";margin-inline-end:8px;font-size:20px}details[open] summary::before{content:"−"}
-.opt{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}.opt label{display:flex;gap:8px;align-items:center;min-height:44px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--act)}
-kbd{border:1.5px solid var(--rule);border-radius:6px;padding:1px 7px;font:14px Andika,sans-serif}
-#heard{margin-top:8px}#heard .en{font-size:22px;text-align:left}#heard i{font-style:normal;color:var(--red);text-decoration:underline}#heard b{font-weight:400;color:#ffe9a8}
-#card{border:0;border-radius:22px;background:#28163f;color:var(--ink);padding:26px;width:min(620px,94vw);max-height:88vh;overflow:auto;box-shadow:0 20px 70px #000a}#card::backdrop{background:#0d0519cc}
-#card .big{font-size:clamp(38px,8vw,60px);line-height:1.2;text-align:left;overflow-wrap:anywhere}#card .big mark{background:linear-gradient(#0000 24%,#ffdf8a 24% 84%,#0000 84%);color:#2a1240}
-#card h3{font-size:16px;margin:20px 0 6px;color:#ffdf8a;font-weight:600}#card .ctx{padding-block:8px;border-top:1.5px solid var(--rule)}#card .ctx .en{font-size:19px;text-align:left}#card .ctx mark{background:none;color:#5fe9d7}#card .mean{font-size:21px}
-#card .ph{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;direction:ltr;align-items:end;margin:4px 4px 6px}#card .ph img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;border-radius:200px 200px 10px 10px;border:5px solid #ffdf8a;box-shadow:0 0 30px #ffc65e55;background:#10061d}#card .ph.one{grid-template-columns:minmax(0,270px);justify-content:center}#card .ph.two{grid-template-columns:1.3fr 1fr}
-#card .fam{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:760px){#src,#mir,#inp{font-size:24px}nav button{padding-inline:16px}header{height:400px}}
+.nums{display:flex;flex-wrap:wrap;gap:0 18px;margin-inline-start:auto;font-size:14px;color:var(--soft)}.nums b{font-size:20px;font-weight:800;color:var(--ink);margin-inline-end:5px}.nums .r b{color:var(--red)}
+.goal{display:flex;gap:4px 16px;align-items:center;font-size:15px;margin-top:12px;font-weight:500}.meter{flex:1;height:8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 13%,transparent);overflow:hidden}.meter i{display:block;height:100%;background:var(--or);border-radius:9px;transition:width .6s}#g3{color:var(--or)}
+#tag{font-size:14px;color:var(--soft);margin-top:14px}
+#src{font-size:clamp(26px,3.3vw,46px);line-height:1.4;text-align:left;font-kerning:none;transition:opacity .5s,filter .5s}#src.gone{opacity:0;filter:blur(12px);pointer-events:none;user-select:none}
+#src span{border-radius:8px;cursor:pointer}#src span:hover,#src span:focus{background:var(--li)}.hole{color:var(--co);letter-spacing:1px;overflow-wrap:anywhere}
+#ear{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;min-height:74px}
+#ar{min-height:28px;font-size:17px;color:var(--soft)}
+#notr{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}#notr a{color:var(--co);min-height:44px;display:inline-flex;align-items:center}
+#pad{position:relative;direction:ltr;border-bottom:4px solid #0f0f12;transition:border-color .2s}#pad:focus-within{border-color:var(--co)}
+#mir,#inp{font:400 clamp(26px,3.3vw,46px)/1.4 "Atkinson Hyperlegible",Verdana,sans-serif;font-kerning:none;font-variant-ligatures:none;letter-spacing:0;white-space:pre-wrap;overflow-wrap:break-word;padding:0;margin:0;border:0;width:100%;text-align:left}
+#mir{min-height:1.4em;color:#6b6b78}#mir .ok{color:#0f0f12}
+#inp{position:absolute;inset:0;height:100%;background:none;color:transparent;caret-color:var(--co);resize:none;overflow:hidden;outline:0}#inp::selection{background:#2a35ff40}
+.bad{color:var(--red);text-decoration:underline wavy 2px;text-underline-offset:7px}.bad i{font-style:normal;background:#ffd3da;border-radius:4px}
+.gap{position:relative}.gap::before{content:"";position:absolute;left:-7px;top:6px;height:1em;border-left:5px solid var(--red)}
+#msg{min-height:28px;margin-top:8px;font-weight:500}#msg.ok{color:var(--ok);font-size:20px;font-weight:800}#msg.no{color:var(--red)}
+#fix{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:19px}#fix del{color:var(--red)}
+#heard .en{font-size:22px;text-align:left}#heard i{font-style:normal;color:var(--red);text-decoration:underline}#heard b{font-weight:400}
+#stage-kb{flex:1 1 230px;min-height:230px;max-height:440px;margin-top:4px}.nogl #stage-kb,.nogl #stage-wave{display:none}
+.pop{position:fixed;z-index:9;background:#0f0f12;color:#fff;border-radius:18px;padding:10px 18px;max-width:min(320px,92vw);font-size:16px;line-height:1.5}
+.pop b{font-size:23px;display:block}.pop button{color:#fff;border-color:#fff8;margin-top:6px}#tip{pointer-events:none}
+@media(max-width:700px){#top button{padding-inline:12px;font-size:15px}#sync{display:none}.nums{margin:0;order:-1;width:100%}#v1{padding-top:78px}}
 </style>
-<div class="w bar"><div class="seg" id="mode" role="group" aria-label="طريقة التمرين"><button data-v="copy">أشوف وأكتب</button><button data-v="flash">لمحة</button><button data-v="gap">فراغات</button><button data-v="hear">أسمع وأكتب</button></div>
-<div id="intext" hidden><b id="tt"></b><button id="tx">رجوع للجمل العادية</button></div>
-<div class="seg" id="lvl" role="group" aria-label="المستوى"><button data-v="0">الكل</button><button data-v="1">B1</button><button data-v="2">B2</button><button data-v="3">C1</button></div>
-<div class="seg" id="topic" role="group" aria-label="الموضوع"><button data-v="all">خليط</button><button data-v="v">Valorant</button><button data-v="a">لاينات أيجنت فالو</button><button data-v="f">Fallout Shelter</button><button data-v="g">عام</button></div></div>
-<section class="page" id="page"><div class="w">
-<p id="tag"></p>
+<main id="v1"><div class="w">
+<div class="rowb"><div id="intext" hidden><b id="tt"></b><button id="tx">رجوع للجمل العادية</button></div>
+<div class="seg" id="mode" role="group" aria-label="طريقة التمرين"><button data-v="copy">أشوف وأكتب</button><button data-v="flash">لمحة</button><button data-v="gap">فراغات</button><button data-v="hear">أسمع وأكتب</button></div>
+<select id="topic" aria-label="الموضوع"><option value="all">كل المواضيع</option><option value="v">Valorant</option><option value="a">لاينات أيجنت فالو</option><option value="f">Fallout Shelter</option><option value="g">جمل عامة</option></select>
+<select id="lvl" aria-label="المستوى"><option value="0">كل المستويات</option><option value="1">B1</option><option value="2">B2</option><option value="3">C1</option></select>
+<div class="nums" aria-label="عدادات اليوم"><span><b id="n1">0</b>بدون خطأ</span><span><b id="n2">0</b>كلمات</span><span class="r"><b id="n3">0</b>أخطاء</span><span><b id="n4">–</b>الدقة</span></div></div>
+<div class="goal"><span id="g1"></span><div class="meter"><i id="g2"></i></div><b id="g3"></b></div>
+<section id="page"><p id="tag"></p>
 <p id="src" class="en" lang="en"></p>
 <div id="ear" hidden><button class="go" id="e1">اسمع الجملة</button><button id="e2">اسمعها ببطء</button><button id="e3">شنو معناها؟</button></div>
 <p id="ar"></p>
 <p id="notr" hidden><button id="ask" hidden>ترجمها بـ Claude</button><a id="gt" target="_blank" rel="noopener">افتحها بترجمة Google</a></p>
 <div id="pad"><div id="mir" aria-hidden="true"></div><textarea id="inp" lang="en" aria-label="اكتب الجملة هنا" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-gramm="false"></textarea></div>
 <p id="msg" role="status"></p><div id="fix"></div><div id="heard" role="status"></div>
-<div class="bar" style="padding-bottom:0"><button class="go" id="next">تحقّق</button><button id="say">اسمع</button><button id="show">اكشف الصح لأول خطأ</button><button id="peek">اكشف الجملة</button><button id="mic" hidden>احچيها بصوتك</button><button id="skip">غيرها</button></div>
-</div></section>
-<details class="w"><summary>الصوت والإعدادات والاختصارات</summary><div class="opt">
+<div class="rowb" style="margin-top:8px"><button class="go" id="next">تحقّق</button><button id="say">اسمع</button><button id="show">اكشف الصح لأول خطأ</button><button id="peek">اكشف الجملة</button><button id="mic" hidden>احچيها بصوتك</button><button id="skip">غيرها</button></div></section>
+<div id="stage-kb"></div>
+</div></main>
+
+<style>
+.mq{position:relative;z-index:2;overflow:clip;direction:ltr;white-space:nowrap;background:#0f0f12;color:#fff;font:700 clamp(54px,10vw,150px)/1.25 "Atkinson Hyperlegible",Verdana,sans-serif;letter-spacing:-.03em;padding-block:.08em}
+.mq div{display:inline-block;will-change:transform}.mq mark{background:none;color:var(--li)}.mq i{font-style:normal;color:var(--or);padding-inline:.22em}
+#v2{--ink:#fff;--soft:#d3d6ff;--rule:#ffffff55;--mist:#1a24d8;--act:#fff;--onact:#0f0f12;--red:#ffc2cc;--ok:var(--li);background:var(--co);color:#fff;padding-block:12vh 14vh}
+#v2 :focus-visible{outline-color:var(--li)}
+#stage-word{height:44vh;min-height:230px;width:100%;display:block;border:0;border-radius:0;background:none!important;padding:0}.nogl #stage-word{height:auto;min-height:0}#wcap{text-align:center;font-size:19px;min-height:30px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:70px 6vw;margin-top:9vh}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.call{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:center;margin-top:6vh}.call p{flex:1 1 300px;font-size:clamp(20px,2.2vw,30px);line-height:1.4;font-weight:500}
+.wd{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:2px 18px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--rule);cursor:pointer}.wd:hover .en{color:var(--li)}
+.wd .ico{width:62px;height:62px;border-radius:16px;background:#fff;object-fit:contain;padding:5px}.wd .en{font-size:clamp(24px,2.7vw,36px);line-height:1.2;text-align:right;display:block}.wd small{display:block;font-size:15px;color:var(--soft)}.wd del.en{display:inline;font-size:17px;color:#ffb3c0}
+.wd button{border:0;padding:0;border-radius:6px;min-height:0;text-align:start;background:none!important;color:inherit!important}
+.st{padding:12px 0;border-bottom:1.5px solid var(--rule)}.st .en{font-size:19px;text-align:left}
+.dots{display:inline-flex;gap:5px;direction:ltr}.dots i{width:13px;height:13px;border-radius:50%;border:2px solid var(--li)}.dots i.f{background:var(--li)}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:14px 0;border-bottom:1.5px solid var(--rule)}.hb .meter{grid-column:1/-1}.hb .meter i{background:var(--li)}
+#days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;align-items:end;height:190px;margin-top:18px}#days div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}#days s{display:block;background:var(--li);border-radius:7px;min-height:3px}
+</style>
+<div class="mq" aria-hidden="true"><div id="mq1"></div></div>
+<main id="v2"><div class="w">
+<h2 data-r>كلمتك، حرف حرف.</h2>
+<button id="stage-word" aria-label="افتح بطاقة الكلمة"></button><p id="wcap"></p>
+<div class="call" data-r><p id="cl"></p><button class="go" id="rn">راجع أخطائي هسه</button><button id="dr">درّبني على كلماتي</button><span id="ds" role="status"></span></div>
+<div class="two"><section data-r><h3>كلماتي الصعبة</h3><div id="wl"></div></section>
+<div><section id="hs" data-r><h3>وين تغلط أكثر شي</h3><div id="hl"></div></section>
+<section data-r style="margin-top:60px"><h3>جمل راجعة عليك</h3><div id="sl"></div></section>
+<section data-r style="margin-top:60px"><h3>آخر 14 يوم</h3><div id="days"></div></section></div></div>
+</div></main>
+
+<style>
+#v3{--soft:#3f4a10;--rule:#0f0f1255;background:var(--li);padding-block:11vh 14vh}
+#stage-wave{height:34vh;min-height:190px}
+#form{display:grid;gap:14px;margin-top:3vh}#form input[type=text],#raw{font:inherit;color:#0f0f12;background:#fff;border:0;border-radius:22px;padding:16px 22px;width:100%}
+#raw{direction:ltr;text-align:left;min-height:230px;resize:vertical;font-family:"Atkinson Hyperlegible",Verdana,sans-serif;font-size:18px}#raw::placeholder{direction:rtl;text-align:right;font-family:Alexandria,Tahoma,sans-serif;color:#5a5a66}
+.line label{display:flex;gap:8px;align-items:center;min-height:44px}input[type=checkbox]{width:22px;height:22px;accent-color:#0f0f12}
+.pick{display:inline-flex;align-items:center;position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.pick:focus-within{outline:3px solid var(--co)}
+.txt{border-top:3px solid #0f0f12;padding-block:20px}.txt h3{overflow-wrap:anywhere}.txt .meter{margin-block:10px}
+.txt ol{direction:ltr;text-align:left;max-height:380px;overflow:auto;padding-inline-start:3.2em;margin:8px 0;font-size:18px}.txt li{padding-block:5px}.txt li p{direction:rtl;text-align:right;color:var(--soft);font-size:15px}
+#v3 details,#v4 details{border-top:1.5px solid var(--rule)}summary{cursor:pointer;min-height:60px;display:flex;align-items:center;font-weight:600;font-size:18px}summary::before{content:"+";margin-inline-end:12px;font-size:26px}details[open] summary::before{content:"−"}
+#v3 a{color:#0f0f12}
+#v4{--ink:#fff;--soft:#b9b9c6;--rule:#ffffff38;--act:#fff;--onact:#0f0f12;background:#0f0f12;color:#fff;padding-block:12vh 40px;position:relative;z-index:2}
+.opt{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-bottom:24px}.opt label{display:flex;gap:10px;align-items:center;min-height:44px}#v4 input[type=checkbox]{accent-color:var(--li)}
+#bt{font:14px/1.5 monospace;color:#fff;background:#1d1d23;border:0;border-radius:18px;padding:14px 18px;width:100%;min-height:100px;resize:vertical}
+kbd{border:1.5px solid var(--rule);border-radius:8px;padding:2px 9px;font:15px "Atkinson Hyperlegible",sans-serif}
+footer{margin-top:9vh;font-size:14px;color:var(--soft)}footer a{color:#fff}
+#card{border:0;border-radius:34px;background:#fff;color:#0f0f12;padding:30px;width:min(680px,94vw);max-height:90vh;overflow:auto}#card::backdrop{background:#0f0f12b8}
+#card .ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:6px;direction:ltr}#card figure{margin:0}#card figure img{width:100%;height:230px;object-fit:cover;border-radius:22px;display:block;background:var(--mist)}#card .sy img{object-fit:contain;background:var(--li);padding:16px}#card figcaption{direction:rtl;font-size:13px;color:var(--soft);margin-top:4px}
+#card .big{font-size:clamp(44px,9vw,82px);line-height:1.15;font-weight:700;text-align:left;overflow-wrap:anywhere;letter-spacing:-.02em}#card .big mark{background:var(--li);color:inherit;border-radius:12px;padding:0 4px}
+#card .mean{font-size:25px;font-weight:600;margin-bottom:10px}#card h3{font-size:19px;margin:26px 0 8px}#card .ctx{padding-block:9px;border-top:1.5px solid var(--rule)}#card .ctx .en{font-size:20px;text-align:left}#card .ctx mark{background:var(--li);color:inherit;border-radius:5px}#card .fam{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main id="v3"><div class="w">
+<div id="stage-wave"></div>
+<h2 data-r>جيب نصك، ونسويه اختبار.</h2>
+<div id="form" data-r><p>الصق ترانسكربت يوتيوب أو أي نص إنجليزي. التوقيتات وكلمات مثل [Music] تنمسح وحدها.</p>
+<input type="text" id="ttl" maxlength="120" placeholder="اسم الفيديو أو النص (اختياري)" aria-label="اسم النص" autocomplete="off">
+<textarea id="raw" lang="en" spellcheck="false" aria-label="النص" placeholder="الصق النص هنا، حتى لو 10 صفحات أو أكثر"></textarea>
+<div class="line"><button class="go" id="add">اختبار</button><span id="cnt" class="soft" role="status"></span><label><input type="checkbox" id="lin">كل سطر جملة وحدة (للاينات والاقتباسات)</label><label id="trl"><input type="checkbox" id="trn" checked><span id="trt">ترجم الجمل للعربي بـ Claude (ينحسب من استخدام حسابك)</span></label><label class="pick">أو افتح ملف (txt، srt، vtt)<input type="file" id="file" accept=".txt,.srt,.vtt,text/plain"></label></div>
+<details><summary>شلون أضيف لاينات الأيجنتس الأصلية من Valorant؟</summary><p>اللاينات الأصلية ملك Riot، فما نگدر ننشرها بالموقع. بس تگدر تضيفها لحسابك الخاص: افتح وحدة من هاي الصفحات، انسخها، والصقها فوق، وفعّل "كل سطر جملة وحدة". البرنامج ياخذ الكلام اللي بين علامات الاقتباس بس.</p><p class="line" style="padding-block:10px 20px"><a href="https://dotesports.com/?p=661448" target="_blank" rel="noopener">لاينات الألتي لكل الأيجنتس</a><a href="https://sportskeeda.com/valorant/valorant-deadlock-all-voice-lines-interactions" target="_blank" rel="noopener">كل لاينات Deadlock</a><a href="https://gameriv.com/all-the-agent-ultimate-voice-line-in-valorant/" target="_blank" rel="noopener">لاينات الألتي، صفحة ثانية</a></p></details></div>
+<p id="trs" class="soft" role="status"></p><div id="tl" style="margin-top:5vh"></div>
+</div></main>
+
+<main id="v4"><div class="w">
+<h2 data-r>على كيفك.</h2>
+<details id="opts" style="margin-top:4vh"><summary>الصوت والهدف والاختصارات</summary><div class="opt">
 <label>الصوت <select id="voice"></select></label>
 <label>هدفي اليومي <select id="goal"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select> جملة</label>
 <label><input type="checkbox" id="strict">حاسبني على الحروف الكبيرة والنقاط والفوارز</label>
 <label><input type="checkbox" id="auto">اقرأ الجملة تلقائياً بوضع "أشوف وأكتب"</label>
-<span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Esc</kbd> سد المربع</span></div>
-<p class="soft" id="mch" hidden>زر "احچيها بصوتك" يستخدم ميزة المتصفح لفهم الصوت. بـ Chrome ينرسل صوتك إلى Google حتى يتحول لنص، والبرنامج ما يحفظه.</p></details>
-<details class="w" id="bk" style="padding-top:0"><summary>النسخ الاحتياطي</summary>
+<span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Esc</kbd> سد المربع</span>
+<p class="soft" id="mch" hidden>زر "احچيها بصوتك" يستخدم ميزة المتصفح لفهم الصوت. بـ Chrome ينرسل صوتك إلى Google حتى يتحول لنص، والبرنامج ما يحفظه.</p></div></details>
+<details id="bk"><summary>النسخ الاحتياطي</summary>
 <p class="soft">النسخة بيها تقدمك وأخطاؤك ونصوصك كلها. استرجاعها بحاسبة ثانية يندمج ويا الموجود هناك وما يمسح شي.</p>
-<div class="line" style="margin-block:12px 20px"><button class="go" id="b1">انسخ الكود</button><button id="b2" hidden>نزّل ملف</button><span id="bs" role="status"></span></div>
+<div class="line" style="margin-block:12px 18px"><button class="go" id="b1">انسخ الكود</button><button id="b2" hidden>نزّل ملف</button><span id="bs" role="status"></span></div>
 <textarea id="bt" aria-label="كود النسخة الاحتياطية" placeholder="الصق كود النسخة هنا حتى تسترجعها" spellcheck="false" autocomplete="off"></textarea>
-<div class="line" style="margin-top:12px"><button id="b3">استرجع من الكود</button><label class="pick">استرجع من ملف<input type="file" id="bf" accept=".txt,text/plain"></label></div></details>
-</main>
-
-<style>
-#v2{padding-block:26px 40px}#v2 section{margin-bottom:38px}#v2 h2{margin-bottom:12px}
-.call{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;background:var(--mist);border-radius:14px;padding:18px 20px}
-.call p{flex:1 1 260px;font-size:18px}
-.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,1.2fr) auto;gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1.5px solid var(--rule)}
-.row .en{font-size:20px;text-align:right}.row del{color:var(--red)}.row small{font-size:14px;color:var(--soft)}
-.st{grid-template-columns:minmax(0,1fr) auto}.st .en{text-align:left;font-size:18px;order:2}
-.dots{display:inline-flex;gap:4px;direction:ltr}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ok)}.dots i.f{background:var(--ok)}
-#days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:170px}
-#days div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}
-#days s{display:block;background:var(--act);border-radius:4px 4px 0 0;min-height:2px}
-.hb{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto;gap:4px 18px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--rule)}.hb .meter i{background:var(--red)}.hb p{font-size:15px;color:var(--soft)}
-@media(max-width:600px){.hb{grid-template-columns:minmax(0,1fr) auto}.hb>:nth-child(2){grid-row:2;grid-column:1/-1}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.st{grid-template-columns:minmax(0,1fr)}.st .en{order:0}}
-footer{border-top:1.5px solid var(--rule);padding-block:16px 28px;font-size:14px;color:var(--soft)}footer a{color:var(--act)}
-</style>
-<main id="v2" class="w" hidden>
-<section><div class="call"><p id="cl"></p><button class="go" id="rn">راجع أخطائي هسه</button></div></section>
-<section id="hs"><h2>وين تغلط أكثر شي</h2><div id="hl"></div></section>
-<section><div class="line" style="margin-bottom:12px"><h2 style="margin:0">كلماتي الصعبة</h2><button class="go" id="dr">درّبني عليها</button><span id="ds" role="status"></span></div><div id="wl"></div></section>
-<section><h2>جمل راجعة عليك</h2><div id="sl"></div></section>
-<section><h2>جمل كملتها بآخر 14 يوم</h2><div id="days"></div></section>
-</main>
-<style>
-#v3{padding-block:26px 40px}#v3 h2{margin-bottom:6px}
-#form{display:grid;gap:12px;background:var(--mist);border-radius:14px;padding:20px;margin-bottom:34px}
-#form input[type=text],#raw{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;width:100%}
-#raw{direction:ltr;text-align:left;min-height:220px;resize:vertical;font-family:Andika,Verdana,sans-serif}
-#raw::placeholder{direction:rtl;text-align:right;font-family:"Readex Pro",Tahoma,sans-serif;color:var(--soft)}
-.line label{display:flex;gap:8px;align-items:center;min-height:44px}
-.txt{border-bottom:1.5px solid var(--rule);padding-block:16px}.txt h3{margin:0;font-size:19px;font-weight:600;overflow-wrap:anywhere}
-.txt ol{direction:ltr;text-align:left;max-height:380px;overflow:auto;padding-inline-start:3.2em;margin:8px 0}.txt li{padding-block:5px}.txt li p{direction:rtl;text-align:right;color:var(--soft);font-size:15px}
-</style>
-<main id="v3" class="w" hidden>
-<div id="form"><h2>أضف ترانسكربت أو أي نص إنجليزي</h2>
-<p class="soft">باليوتيوب: افتح وصف الفيديو، دوس "Show transcript"، حدّد النص كله وانسخه، والصقه هنا. التوقيتات والأقواس مثل [Music] تنمسح وحدها.</p>
-<input type="text" id="ttl" maxlength="120" placeholder="اسم الفيديو (اختياري)" aria-label="اسم الفيديو" autocomplete="off">
-<textarea id="raw" lang="en" spellcheck="false" aria-label="النص" placeholder="الصق الترانسكربت هنا، حتى لو 10 صفحات أو أكثر"></textarea>
-<div class="line"><label id="trl"><input type="checkbox" id="trn" checked><span id="trt">ترجم الجمل للعربي بـ Claude (ينحسب من استخدام حسابك)</span></label><label class="pick">أو افتح ملف (txt، srt، vtt)<input type="file" id="file" accept=".txt,.srt,.vtt,text/plain"></label></div>
-<div class="line"><button class="go" id="add">اختبار</button><span id="cnt" class="soft" role="status"></span></div></div>
-<h2>نصوصي المحفوظة</h2><p id="trs" class="soft" role="status"></p><div id="tl"></div>
-</main>
-<footer><div class="w">الجمل وترجمتها من <a href="https://tatoeba.org">Tatoeba</a> (CC-BY 2.0) كتبها متطوعون، من القائمة المدققة لموقع <a href="https://www.manythings.org/anki/">ManyThings</a>، وجمل الألعاب مكتوبة خصيصاً لهذا البرنامج وليست منقولة من اللعبتين، ولاينات الأيجنتس مكتوبة بأسلوب شخصياتهم وليست اقتباسات من Valorant، ومعاني الكلمات من FreeDict وMUSE، فممكن تلگه ترجمة مو دقيقة. صور بطاقة الكلمة من مقالات ويكيبيديا.</div></footer>
+<div class="line" style="margin-block:12px 26px"><button id="b3">استرجع من الكود</button><label class="pick">استرجع من ملف<input type="file" id="bf" accept=".txt,text/plain"></label></div></details>
+<footer>الجمل العامة وترجمتها من <a href="https://tatoeba.org">Tatoeba</a> (CC-BY 2.0) من القائمة المدققة لموقع <a href="https://www.manythings.org/anki/">ManyThings</a>، فممكن تلگه ترجمة مو دقيقة. جمل الألعاب ولاينات الأيجنتس مكتوبة خصيصاً لهذا البرنامج، وليست منقولة من اللعبتين. الرموز التصويرية من Sergio Palao / <a href="https://arasaac.org">ARASAAC</a>، ملك حكومة أراگون (CC BY-NC-SA). الصور من ويكيبيديا. معاني الكلمات من FreeDict وMUSE.</footer>
+</div></main>
 <dialog id="card" aria-label="بطاقة الكلمة"></dialog>
 <div id="tip" class="pop" role="tooltip" hidden></div><div id="pop" class="pop" role="dialog" aria-label="التصحيح" hidden></div>
-<script src="data.js?v=4"></script>
-<script src="dict.js?v=4"></script>
-<script src="engine.js?v=4"></script>
-<script src="transcript.js?v=4"></script>
-<script src="config.js?v=4"></script>
-<script src="cloud.js?v=4"></script>
-<script src="nouns.js?v=4"></script>
-<script src="pics.js?v=4"></script>
-<script src="scene.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="dict.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="transcript.js?v=5"></script>
+<script src="config.js?v=5"></script>
+<script src="cloud.js?v=5"></script>
+<script src="nouns.js?v=5"></script>
+<script src="symbols.js?v=5"></script>
+<script src="pics.js?v=5"></script>
+<script src="stage.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body></html>

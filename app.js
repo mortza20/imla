@@ -82,7 +82,7 @@ function attach(c, local) {
     for (const d of q.docs) if (d.id.startsWith('txt-') && !gone.includes(d.id)) { live.add(d.id); if (!DOCS[d.id]?.dirty) DOCS[d.id] = JSON.parse(JSON.stringify(d.data())); }
     for (const id of Object.keys(DOCS)) if (!live.has(id) && !DOCS[id].dirty && Date.now() - (sentAt[id] || 0) > 15000) delete DOCS[id];
     keepTexts(); index(); if (cur && !cur.ar && BY.get(cur.id)?.ar) { cur.ar = BY.get(cur.id).ar; face(); if (done) $('ar').textContent = cur.ar; }
-    bar(); stats(); if (!$('v2').hidden) review(); if (!$('v3').hidden) texts();
+    bar(); stats(); if (near('v2')) review(); if (near('v3')) texts();
     sync('محفوظ بحسابك');
     if (first && (gone.length || Object.values(DOCS).some(d => d.dirty) || PARTS.some(p => Object.keys(E.diff(S[p], remote[p])).length))) save();
   }, () => { clearTimeout(late); dead = true; sync(local); });
@@ -122,6 +122,8 @@ const inp = $('inp'), mir = $('mir');
 const hard = () => Object.keys(S.words).filter(w => S.words[w].ok < E.WORD_OK);
 const due = () => Object.entries(S.rev).filter(([id, r]) => r.b < E.MASTER && r.d <= dayNum() && BY.has(id)).sort((a, b) => a[1].d - b[1].d).map(x => x[0]);
 const passed = new Set();
+const near = id => { const r = $(id).getBoundingClientRect(); return r.top < innerHeight * 1.6 && r.bottom > -innerHeight; };
+const here = () => { const r = $('v1').getBoundingClientRect(); return r.top < innerHeight * .6 && r.bottom > innerHeight * .4; };
 const TRICKY = /(.)\1|ie|ei|ough|augh|ph|wh|kn|wr|mb\b|sc|tion|sion|ous|ence|ance|able|ible|ary|ery/g;
 const weight = s => E.words(s.en).reduce((n, w) => n + (w.match(TRICKY)?.length || 0) + (w.length > 7 ? 1 : 0), 0);
 function pick() {
@@ -199,7 +201,7 @@ $('tx').onclick = () => { leave(); if (drill) drill = null; else set.text = set.
 const asWord = w => ({ id: 'w:' + w, en: w, ar: GLOSS[w] || '', l: 0, topic: 'w', word: true });
 const start = () => {
   if (drill && !drill.left.length) { $('ds').textContent = 'خلصت الجولة: ' + drill.first + ' من ' + drill.total + ' صح من أول مرة.'; drill = null; load(pick()); return view(2); }
-  load(drill ? asWord(drill.left.shift()) : pick()); if (hearing() || set.auto) speak(cur.en, cur.word ? .8 : .92); inp.focus();
+  load(drill ? asWord(drill.left.shift()) : pick()); if (hearing() || set.auto) speak(cur.en, cur.word ? .8 : .92); inp.focus({ preventScroll: true });
 };
 function note(t, c = '') { $('msg').textContent = t; $('msg').className = c; }
 
@@ -223,7 +225,8 @@ function type() {
   for (const f of fails) errs.add(f);
   fade();
   const lit = res.state.filter(x => x === 'ok').length;
-  if (lit > okBefore && text) Scene.spark(); if (errs.size > badBefore) { Scene.trip(); badBefore = errs.size; } okBefore = lit;
+if (lit !== okBefore || errs.size !== badBefore) { okBefore = lit; badBefore = errs.size; }
+  Stage.bad(res.tokens.filter(o => o.issue === 'wrong').flatMap(o => o.bad.map(i => (o.raw[i] || '').toLowerCase())));
   if (!done) { if ($('msg').textContent && !fails.length) note(''); if (res.done && T.length) finish(); }
   stats();
 }
@@ -250,17 +253,17 @@ function record(completed) {
 function finish() {
   done = true; inp.readOnly = true; closePop();
   const T = E.words(cur.en), clean = record(true), r = S.rev[cur.id];
-  hit();
+  hit(); Stage.bad([]); Stage.finish();
   if (cur.word) note(clean ? 'صح.' : 'هاي الكلمة ترجعلك بآخر الجولة.', 'ok');
   else if (clean) note(set.mode === 'flash' ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
   else note(peeked && !errs.size ? 'كملت، بس لأنك كشفت الجملة راح ترجعلك باچر.' : 'صحّحتها. راح ترجعلك باچر حتى تثبت.', 'ok');
   $('fix').replaceChildren(...[...errs].sort((a, b) => a - b).map(i => { const p = el('span', 'en'); p.append(lastBad[i] ? el('del', '', lastBad[i]) : '', ' ', el('b', '', T[i])); return p; }));
-  $('ar').textContent = cur.ar; errs = new Set(); face(); save(); LS.set('cur', null); bar(); stats();
+  $('ar').textContent = cur.ar; errs = new Set(); face(); save(); LS.set('cur', null); bar(); stats(); if (near('v2')) review();
 }
 function submit() {
   if (done) return start();
   finalCheck = true; type();
-  if (!done) { note(inp.value.trim() ? 'بعد اكو أخطاء. صحّح الأحمر، أو دوس عليه حتى يطلعلك الصح.' : 'اكتب الجملة على السطر أول.', 'no'); if (!inp.value.trim()) { errs.clear(); finalCheck = false; stats(); } inp.focus(); }
+  if (!done) { note(inp.value.trim() ? 'بعد اكو أخطاء. صحّح الأحمر، أو دوس عليه حتى يطلعلك الصح.' : 'اكتب الجملة على السطر أول.', 'no'); if (!inp.value.trim()) { errs.clear(); finalCheck = false; stats(); } inp.focus({ preventScroll: true }); }
 }
 
 // ---- the correction appears only when asked for
@@ -287,9 +290,9 @@ inp.addEventListener('click', () => {
 $('show').onclick = () => {
   const n = res.tokens.findIndex(o => o.issue || o.before.length);
   if (n >= 0) openPop(n); else note('ماكو أحمر هسه، كمّل كتابة.');
-  inp.focus();
+  inp.focus({ preventScroll: true });
 };
-inp.addEventListener('input', () => { finalCheck = false; closePop(); type(); if (!done && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
+inp.addEventListener('input', e => { finalCheck = false; closePop(); type(); if (e.data) { const l = res.tokens[res.tokens.length - 1]; Stage.press(e.data.slice(-1), !(l && l.issue)); } if (!done && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
 for (const ev of ['paste', 'drop']) inp.addEventListener(ev, e => { e.preventDefault(); note('هنا بس كتابة بالإيد، حتى تتعلم الإملاء.', 'no'); });
 
 // ---- the word card: where its spelling is tricky, its meaning, its relatives and other sentences that use it
@@ -308,18 +311,14 @@ function card(w) {
   const re = new RegExp('(^|[^A-Za-z\'])(' + w.replace(/[^a-z']/g, '') + ')(?![A-Za-z\'])', 'i'), ctx = [...BY.values()].filter(s => s.id !== cur.id && s.ar && re.test(s.en)).sort((a, b) => (a.topic === 'g') - (b.topic === 'g') || a.en.length - b.en.length).slice(0, 4);
   if (ctx.length) d.append(el('h3', '', 'شلون تنكال بجمل ثانية'), ...ctx.map(s => { const m = s.en.match(re), i = m.index + m[1].length, x = el('div', 'ctx'), p = el('p', 'en'); p.append(s.en.slice(0, i), el('mark', '', m[2]), s.en.slice(i + m[2].length)); x.append(p, el('p', 'soft', s.ar)); return x; }));
   if (!d.open) d.showModal(); d.scrollTop = 0; speak(w, .85);
-  const n = Pics.base(w); if (!n) return;
-  const wait = el('p', 'soft', 'يجيب الصور…'); pic.replaceChildren(wait);
-  Pics.album(n).then(list => {
-    if (!d.open || !pic.isConnected) return;
-    if (!list.length) return pic.replaceChildren();
-    const box = el('div', 'ph ' + ['', 'one', 'two', ''][list.length]), a = el('a', '', 'الصور: ' + list[0].title + '، ويكيبيديا'), cap = el('p', 'soft'); a.href = list[0].page; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; cap.append(a);
-    for (const p of list) { const i = el('img'); i.alt = p.title; i.onerror = () => { i.remove(); box.className = 'ph ' + (box.children.length < 2 ? 'one' : 'two'); if (!box.children.length) pic.replaceChildren(el('p', 'soft', 'الصور ما وصلت. ممكن الشبكة تمنع صور ويكيبيديا.')); }; i.src = p.src; box.append(i); }
-    pic.replaceChildren(box, cap);
-  }).catch(() => { if (pic.isConnected) pic.replaceChildren(el('p', 'soft', 'الصور ما وصلت. تأكد من الانترنت.')); });
+  const box = el('div', 'ph'), sym = Pics.symbol(w), n = Pics.base(w); if (!sym && !n) return;
+  pic.replaceChildren(box);
+  const add = (p, cls, cap, first) => { const f = el('figure', cls), i = el('img'), c = el('figcaption', '', cap); i.alt = p.label || w; i.onerror = () => { f.remove(); if (!box.children.length) pic.replaceChildren(el('p', 'soft', 'الصور ما وصلت. تأكد من الانترنت، أو ممكن الشبكة تمنعها.')); }; i.src = p.src; f.append(i, c); first ? box.prepend(f) : box.append(f); };
+  if (sym) add(sym, 'sy', sym.label ? 'رمز تقريبي: ' + sym.label : 'رمز الكلمة');
+  if (n) Pics.get(n).then(p => { if (p && box.isConnected) add(p, '', 'صورة من ويكيبيديا: ' + p.title, 1); }).catch(() => {});
 }
 $('card').onclick = e => { if (e.target === $('card')) $('card').close(); };
-$('card').onclose = () => { if (!$('v1').hidden) inp.focus(); };
+$('card').onclose = () => { if (here()) inp.focus({ preventScroll: true }); };
 
 // ---- say it: the browser writes down what it heard, and missing words are marked
 let rec = null;
@@ -333,7 +332,7 @@ $('mic').onclick = () => {
     for (const a of e.results[0]) { const got = E.words(a.transcript).map(w => E.key(w).k), hit = keys.map(() => false); let j = 0; keys.forEach((k, i) => { const at = got.indexOf(k, j); if (at >= 0 && at - j < 4) { hit[i] = true; j = at + 1; } }); const n = hit.filter(Boolean).length; if (!best || n > best.n) best = { n, hit, text: a.transcript }; }
     const p = el('p', 'en'); T.forEach((w, i) => p.append(i ? ' ' : '', el(best.hit[i] ? 'b' : 'i', '', w)));
     h.replaceChildren(el('p', '', best.n === T.length ? 'لفظك واضح، انسمعت كل الكلمات.' : 'انسمعت ' + best.n + ' من ' + T.length + ' كلمة. أعد الكلمات الحمراء.'), p);
-    if (best.n < T.length) h.append(el('p', 'soft', 'المتصفح سمع: ' + best.text)); else Scene.spark();
+    if (best.n < T.length) h.append(el('p', 'soft', 'المتصفح سمع: ' + best.text)); else Stage.finish();
   };
   rec.onerror = e => { h.replaceChildren(el('p', 'soft', { 'not-allowed': 'المتصفح ما عنده سماح للمايك. اسمح بيه من يم عنوان الموقع.', 'no-speech': 'ما سمعت شي، جرّب مرة ثانية.', network: 'ميزة الصوت تحتاج انترنت، وتشتغل أحسن بـ Chrome.', 'audio-capture': 'ما لگيت مايك.' }[e.error] || 'ما اشتغلت ميزة الصوت بهذا المتصفح. جرّب Chrome.')); };
   rec.onend = () => { rec = null; $('mic').textContent = 'احچيها بصوتك'; };
@@ -354,26 +353,27 @@ addEventListener('scroll', () => { hideTip(); closePop(); }, { passive: true });
 
 // ---- controls
 $('next').onclick = submit;
-$('say').onclick = $('e1').onclick = () => { speak(cur.en); inp.focus(); };
-$('e2').onclick = () => { speak(cur.en, .55); inp.focus(); };
-$('e3').onclick = () => { $('ar').textContent = cur.ar || 'هاي الجملة بعدها ما مترجمة.'; inp.focus(); };
+$('say').onclick = $('e1').onclick = () => { speak(cur.en); inp.focus({ preventScroll: true }); };
+$('e2').onclick = () => { speak(cur.en, .55); inp.focus({ preventScroll: true }); };
+$('e3').onclick = () => { $('ar').textContent = cur.ar || 'هاي الجملة بعدها ما مترجمة.'; inp.focus({ preventScroll: true }); };
 $('peek').onclick = () => {
-  if (flash()) { looks++; clearTimeout(lookTimer); lookTimer = setTimeout(() => { lookTimer = 0; fade(); }, 2500); fade(); return inp.focus(); }
-  peeked = true; $('ar').textContent = ''; face(); inp.focus(); };
+  if (flash()) { looks++; clearTimeout(lookTimer); lookTimer = setTimeout(() => { lookTimer = 0; fade(); }, 2500); fade(); return inp.focus({ preventScroll: true }); }
+  peeked = true; $('ar').textContent = ''; face(); inp.focus({ preventScroll: true }); };
 $('skip').onclick = () => { if (cur.word && drill && !errs.size && !peeked) { drill.left.push(cur.en); return start(); } passed.add(cur.id); if (errs.size || peeked) { record(false); errs = new Set(); save(); } start(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closePop(); hideTip(); return; }
-  if ($('v1').hidden || $('card').open) return;
+  if (!here() || $('card').open) return;
   if (e.key === 'F2') { e.preventDefault(); speak(cur.en); }
   if (e.key === 'F4' && !e.altKey) { e.preventDefault(); speak(cur.en, .55); }
   if (e.key === 'Enter' && !e.isComposing && (e.target === inp || e.target === document.body)) { e.preventDefault(); if (!e.repeat) submit(); }
 });
 function seg(id, key) {
   const paint = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === set[key]); };
-  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && !done && !inp.value) { $('ar').textContent = ''; face(); if (v === 'hear') speak(cur.en); inp.focus(); } else { if (!done && errs.size) { record(false); errs = new Set(); save(); } start(); } };
+  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && !done && !inp.value) { $('ar').textContent = ''; face(); if (v === 'hear') speak(cur.en); inp.focus({ preventScroll: true }); } else { if (!done && errs.size) { record(false); errs = new Set(); save(); } start(); } };
   paint();
 }
-seg('mode', 'mode'); seg('lvl', 'lvl'); seg('topic', 'topic');
+seg('mode', 'mode');
+for (const k of ['lvl', 'topic']) { $(k).value = set[k]; $(k).onchange = () => { leave(); set[k] = $(k).value; LS.set('set', set); start(); }; }
 for (const k of ['strict', 'auto']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (!done) type(); }; }
 $('mch').hidden = !SR;
 $('voice').onchange = () => { set.voice = $('voice').value; LS.set('set', set); speak('This is how I sound.'); };
@@ -390,11 +390,18 @@ function stats() {
   $('n1').textContent = t.g; $('n2').textContent = typed; $('n3').textContent = e;
   $('n4').textContent = typed ? Math.max(0, Math.round(100 * (1 - Math.min(e, typed) / typed))) + '%' : '–';
   const g = goal(), n = Math.min(t.c, g), run = streak();
-$('g1').textContent = t.c >= g ? 'المدينة كلها ضاوية! ' + t.c + ' جملة اليوم' : t.c ? 'وصّلت الكهرباء لـ ' + t.c + ' من ' + g : 'المدينة طافية. اكتب أول جملة وشغّلها'; $('g3').textContent = run > 1 ? run + ' أيام ورا بعض' : ''; Scene.set(n / g);
+$('g1').textContent = t.c >= g ? 'كملت هدفك، والكيبورد كله ملوّن! ' + t.c + ' جملة' : t.c + ' من ' + g + ' جملة اليوم'; $('g2').style.width = 100 * n / g + '%'; $('g3').textContent = run > 1 ? run + ' أيام ورا بعض' : ''; Stage.set(n / g);
   const d = due().length; $('due').hidden = !d; $('due').textContent = d;
 }
 const dots = (n, of) => { const s = el('span', 'dots'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', n + ' من ' + of); for (let i = 0; i < of; i++) s.append(el('i', i < n ? 'f' : '')); return s; };
 const cell = (...x) => { const d = el('div'); d.append(...x); return d; };
+let spelled = 'necessary';
+function spellOut(w, sample) {
+  spelled = w; const mk = []; for (const m of w.matchAll(TRICKY)) for (let i = 0; i < m[0].length; i++) mk[m.index + i] = 1;
+  Stage.word(w, mk); $('wcap').textContent = (sample ? 'مثال: ' : '') + (GLOSS[w] || '') + (mk.length ? '. الحروف الملوّنة هي مكان الغلط المعتاد' : '');
+  if (document.documentElement.classList.contains('nogl')) $('stage-word').replaceChildren(marked(w));
+}
+$('stage-word').onclick = () => card(spelled);
 function review() {
   const today = dayNum(), open = Object.entries(S.rev).filter(([id, r]) => r.b < E.MASTER && BY.has(id)).sort((a, b) => a[1].d - b[1].d), d = due().length;
   const learned = Object.values(S.rev).filter(r => r.b >= E.MASTER).length;
@@ -406,35 +413,42 @@ function review() {
   $('hl').replaceChildren(...hs.map(([h, x]) => {
     const r = el('div', 'hb'), m = el('div', 'meter'), f = el('i'), ex = el('p'); f.style.width = 100 * x.n / most + '%'; m.append(f);
     x.ex.sort((a, b) => b[1].n - a[1].n).slice(0, 3).forEach(([w, y], i) => ex.append(i ? '، ' : '', el('span', 'en', w)));
-    r.append(cell(el('b', '', HABIT[h][0]), el('p', '', 'أخطاء: ' + x.n)), cell(m, ex));
-    if (E.HAS[h]) { const b = el('button', '', 'درّبني'); b.onclick = () => { leave(); drill = null; queue = []; set.text = ''; set.habit = h; LS.set('set', set); view(1); start(); }; r.append(b); }
+    ex.className = 'soft'; ex.append('، أخطاء: ' + x.n); r.append(cell(el('b', '', HABIT[h][0]), ex));
+    if (E.HAS[h]) { const b = el('button', '', 'درّبني'); b.onclick = () => { leave(); drill = null; queue = []; set.text = ''; set.habit = h; LS.set('set', set); view(1); start(); }; r.append(b); } r.append(m);
     return r;
   }));
   $('dr').hidden = !hard().length;
   const ws = Object.entries(S.words).sort((a, b) => (a[1].ok >= E.WORD_OK) - (b[1].ok >= E.WORD_OK) || b[1].n - a[1].n).slice(0, 200);
-  $('wl').replaceChildren(...(ws.length ? ws.map(([w, x]) => {
-    const r = el('div', 'row'), b = el('button', 'en', w); b.onclick = () => card(w); b.title = 'افتح بطاقتها';
-    const bad = el('div'); if (x.bad) bad.append(el('small', '', 'كتبتها '), el('del', 'en', x.bad));
-    r.append(cell(b), el('div', '', GLOSS[w] || ''), bad, cell(dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK), ' ', el('small', '', 'أخطاء: ' + x.n))); return r;
-  }) : [el('p', '', 'أي كلمة تغلط بيها تنضاف هنا ويا معناها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
-  $('sl').replaceChildren(...(open.length ? open.slice(0, 200).map(([id, r]) => {
-    const x = el('div', 'row st'), n = r.d - today;
+  const cut = (list, box, n) => { const more = list.length > n && !box.dataset.all ? el('button', '', 'اعرض الكل (' + list.length + ')') : null; if (more) more.onclick = () => { box.dataset.all = 1; review(); }; return [box.dataset.all ? list : list.slice(0, n), more]; };
+  const [wv, wm] = cut(ws, $('wl'), 10);
+  $('wl').replaceChildren(...(ws.length ? wv.map(([w, x]) => {
+    const r = el('div', 'wd'), b = el('button'), i = Pics.symbol(w), pic = i ? el('img', 'ico') : el('span'), info = el('small');
+    if (i) { pic.src = i.src; pic.alt = ''; pic.loading = 'lazy'; pic.onerror = () => { pic.style.visibility = 'hidden'; }; }
+    b.append(el('span', 'en', w)); b.title = 'افتح بطاقتها'; r.onclick = () => card(w); r.onpointerenter = () => spellOut(w);
+    info.append((GLOSS[w] || '') + '، أخطاء: ' + x.n); if (x.bad) info.append('، كتبتها ', el('del', 'en', x.bad));
+    r.append(pic, cell(b, info), dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK)); return r;
+  }) : [el('p', '', 'أي كلمة تغلط بيها تنضاف هنا ويا معناها وصورتها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
+  if (wm) $('wl').append(wm);
+  spellOut(ws[0]?.[0] || 'necessary', !ws.length);
+  $('sl').replaceChildren(...(open.length ? open.slice(0, 8).map(([id, r]) => {
+    const x = el('div', 'st'), n = r.d - today;
     x.append(cell(dots(r.b, E.MASTER), ' ', el('small', '', n <= 0 ? 'اليوم' : n === 1 ? 'باچر' : 'بعد ' + n + ' أيام')), el('div', 'en', BY.get(id).en)); return x;
   }) : [el('p', '', 'الجملة اللي تغلط بيها ترجعلك بعد يوم، بعدين 3 أيام، وبعدين 7 و14. إذا غلطت بيها مرة ثانية ترجع من البداية.')]));
   const L = []; for (let i = 13; i >= 0; i--) { const t = new Date(); t.setDate(t.getDate() - i); L.push([t.getDate(), sum(dayKey(t)).c]); }
   const top = Math.max(1, ...L.map(x => x[1]));
   $('days').replaceChildren(...L.map(([n, c]) => { const x = el('div'), s = el('s'); s.style.height = c / top * 110 + 'px'; x.append(el('span', '', c || ''), s, el('span', '', n)); return x; }));
 }
-function view(n) { for (const i of [1, 2, 3]) { $('v' + i).hidden = i !== n; $('t' + i).setAttribute('aria-selected', i === n); } closePop(); hideTip(); if (n === 2) review(); else if (n === 3) texts(); else inp.focus(); }
+function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
 for (const i of [1, 2, 3]) $('t' + i).onclick = () => view(i);
 $('dr').onclick = () => { leave(); const w = hard().sort((a, b) => S.words[a].ok - S.words[b].ok || S.words[b].n - S.words[a].n || Math.random() - .5).slice(0, 10); drill = { left: w, total: w.length, first: 0, missed: new Set() }; $('ds').textContent = ''; view(1); start(); };
 $('rn').onclick = () => { drill = null; set.text = set.habit = ''; LS.set('set', set); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); leave(); view(1); start(); };
 
 // ---- pasted texts
 let parsed = [], cntTimer = 0, job = null;
-function count() { parsed = Transcript.split($('raw').value); const w = parsed.reduce((n, s) => n + E.words(s).length, 0); $('cnt').textContent = parsed.length ? parsed.length + ' جملة، ' + w + ' كلمة' : $('raw').value.trim() ? 'ما لگيت جمل إنجليزية بهذا النص.' : ''; }
+function count() { parsed = Transcript.split($('raw').value, $('lin').checked); const w = parsed.reduce((n, s) => n + E.words(s).length, 0); $('cnt').textContent = parsed.length ? parsed.length + ' جملة، ' + w + ' كلمة' : $('raw').value.trim() ? 'ما لگيت جمل إنجليزية بهذا النص.' : ''; }
 const draftText = () => LS.set('newtext', { ttl: $('ttl').value, raw: $('raw').value });
 $('raw').oninput = $('ttl').oninput = () => { draftText(); clearTimeout(cntTimer); cntTimer = setTimeout(count, 250); };
+$('lin').onchange = count;
 $('file').onchange = async () => { const f = $('file').files[0]; if (!f) return; $('raw').value = await f.text(); if (!$('ttl').value) $('ttl').value = f.name.replace(/\.\w+$/, ''); $('file').value = ''; draftText(); count(); };
 { const d = LS.get('newtext', null); if (d) { $('ttl').value = d.ttl; $('raw').value = d.raw; if (d.raw) count(); } }
 $('add').onclick = () => {
@@ -475,12 +489,12 @@ async function translate(tid) {
   const left = () => (TEXTS.get(tid)?.ids || []).map(id => BY.get(id)).filter(s => s && !s.ar && s.doc);
   try {
     for (let round = Math.ceil(left().length / 40) + 2; round > 0 && left().length; round--) {
-      $('trs').textContent = 'يترجم "' + T0.title + '": باقي ' + left().length + ' جملة'; if (!$('v3').hidden) texts();
+      $('trs').textContent = 'يترجم "' + T0.title + '": باقي ' + left().length + ' جملة'; if (near('v3')) texts();
       await batch(left().slice(0, 40), ctl.signal);
     }
     $('trs').textContent = left().length ? 'بقت ' + left().length + ' جملة بدون ترجمة، دوس ترجم مرة ثانية.' : 'كملت ترجمة "' + T0.title + '".';
   } catch (e) { $('trs').textContent = WHY[e?.code] || 'الترجمة توقفت بسبب خلل. دوس ترجم حتى تكمّل من مكانها.'; }
-  job = null; if (!$('v3').hidden) texts();
+  job = null; if (near('v3')) texts();
 }
 $('ask').onclick = async () => {
   const s = BY.get(cur.id), b = $('ask'); if (!s?.doc || b.disabled) return; b.disabled = true; b.textContent = 'يترجم…';
@@ -506,9 +520,9 @@ function texts() {
 }
 if (!window.claude?.use && 'Translator' in self) Translator.availability({ sourceLanguage: 'en', targetLanguage: 'ar' }).then(a => {
   if (a === 'unavailable') return;
-  ask = { local: true }; $('trt').textContent = 'ترجم الجمل للعربي بمترجم المتصفح (مجاني)'; $('ask').textContent = 'ترجم الجملة'; $('ask').hidden = false; if (!$('v3').hidden) texts();
+  ask = { local: true }; $('trt').textContent = 'ترجم الجمل للعربي بمترجم المتصفح (مجاني)'; $('ask').textContent = 'ترجم الجملة'; $('ask').hidden = false; if (near('v3')) texts();
 }).catch(() => {});
-window.claude?.use?.('sample').then(f => { ask = f; if (!$('v3').hidden) texts(); if (cur) $('ask').hidden = !ask; }).catch(() => {});
+window.claude?.use?.('sample').then(f => { ask = f; if (near('v3')) texts(); if (cur) $('ask').hidden = !ask; }).catch(() => {});
 $('trl').hidden = true;
 
 // ---- backup: everything as one compressed code; restoring merges and never deletes
@@ -558,8 +572,24 @@ $('b2').onclick = async () => { try { await saver(await pack()); $('bs').style.c
 $('b3').onclick = () => $('bt').value.trim() ? restore($('bt').value) : $('bt').focus();
 $('bf').onchange = async () => { const f = $('bf').files[0]; if (f) await restore(await f.text()); $('bf').value = ''; };
 
-Scene.mount($('city'));
+Stage.mount();
+const DAYSEEN = dayKey();
+$('begin').onclick = () => view(1);
+addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && scrollY < innerHeight * .5 && (e.target === document.body || e.target === inp)) view(1); });
+{
+  const words = 'necessary rhythm although definitely receive occasionally believe strategy separate thought'.split(' '), row = $('mq1');
+  for (let r = 0; r < 2; r++) for (const w of words) { let at = 0; for (const m of w.matchAll(TRICKY)) { row.append(w.slice(at, m.index), el('mark', '', m[0])); at = m.index + m[0].length; } row.append(w.slice(at), el('i', '', '/')); }
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let wait = 0;
+  const onScroll = () => { wait = 0; const r = row.parentElement.getBoundingClientRect(); if (!calm && r.top < innerHeight && r.bottom > 0) row.style.transform = 'translateX(' + (r.top - innerHeight) * .9 + 'px)'; const mid = innerHeight * .45; for (const i of [1, 2, 3]) { const b = $('v' + i).getBoundingClientRect(); const now = b.top <= mid && b.bottom > mid; if (now && $('t' + i).getAttribute('aria-selected') !== 'true') { if (i === 2) review(); if (i === 3) texts(); } $('t' + i).setAttribute('aria-selected', now); } };
+  addEventListener('scroll', () => { wait ||= requestAnimationFrame(onScroll); }, { passive: true }); onScroll();
+  const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' }); document.querySelectorAll('[data-r]').forEach(x => seen.observe(x));
+  const fill = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) e.target.id === 'v2' ? review() : texts(); }, { rootMargin: '60% 0px' }); fill.observe($('v2')); fill.observe($('v3'));
+}
+
 const was = LS.get('cur', null);
 load(was && BY.get(was.id) || pick(), was && BY.has(was.id) ? was.draft : '');
-stats(); connect().catch(() => sync('محفوظ على هاي الحاسبة بس'));
+stats(); review(); texts();
+if (LS.get('opened', '') === DAYSEEN) { history.scrollRestoration = 'manual'; $('v1').scrollIntoView(); inp.focus({ preventScroll: true }); } else if (was) $('hi').textContent = 'هلا بيك مرة ثانية. نكمّل من وين وصلت.';
+LS.set('opened', DAYSEEN);
+connect().catch(() => sync('محفوظ على هاي الحاسبة بس'));
 }

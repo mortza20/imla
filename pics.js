@@ -13,19 +13,10 @@ window.Pics = (() => {
     const ks = Object.keys(memo); if (ks.length > 500) for (const k of ks.slice(0, 100)) delete memo[k];
     memo[w] = ok ? { src: p.thumbnail.source, page: p.fullurl, title: p.title, w } : 0; keep('imla:pics3', memo); return memo[w] || null;
   }
-  // The lead photo plus up to two more from the same article
-  async function album(w) {
-    const p = await get(w); if (!p) return [];
-    const out = [{ ...p }];
-    try {
-      const j = await (await fetch('https://en.wikipedia.org/api/rest_v1/page/media-list/' + encodeURIComponent(p.title.replace(/ /g, '_')))).json();
-      for (const m of j.items || []) {
-        if (out.length > 2) break;
-        const s = m.srcset?.[0]?.src; if (m.type !== 'image' || m.leadImage || !m.showInGallery || !s || !/\.jpe?g/i.test(m.title)) continue;
-        const u = s.startsWith('//') ? 'https:' + s : s; if (OK.test(u)) out.push({ ...p, src: u });
-      }
-    } catch { /* the lead photo is enough */ }
-    return out;
+  // A drawn symbol for nearly every word, abstract ones included. label: the related word it was drawn for
+  function symbol(w) {
+    const v = !window.claude?.use && Object.hasOwn(window.SYMBOLS || {}, w) && SYMBOLS[w]; if (!v) return null;
+    const [id, label = ''] = v.split(':'); return { src: `https://static.arasaac.org/pictograms/${id}/${id}_500.png`, label };
   }
-  return { on, album, base: w => on ? base(w) : null };
+  return { on, get, symbol, base: w => on ? base(w) : null };
 })();

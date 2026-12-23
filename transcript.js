@@ -33,7 +33,14 @@ const Transcript = (() => {
     }
     return out;
   }
-  function split(text) {
+  // Lists of lines or quotes: each one stays whole. If the page has quotation marks, only what is inside them counts.
+  function each(text) {
+    text = text.replace(/\r/g, ''); const q = [...text.matchAll(/[“"]([^“”"\n]{2,220})[”"]/g)].map(m => m[1]);
+    const seen = new Set();
+    return (q.length > 2 ? q : text.split('\n').map(l => l.replace(/^\s*[•·*\-–]+\s*/, ''))).flatMap(l => lines(l)).map(l => l.replace(/[,;:]$/, '')).filter(l => { const k = l.toLowerCase(), c = n(l); if (c < 2 || c > 26 || seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function split(text, whole) {
+    if (whole) return each(text);
     const L = lines(text), all = L.join(' '), total = n(all);
     if (!total) return [];
     let S = [];
