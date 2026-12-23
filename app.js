@@ -24,6 +24,7 @@ function index() {
     const T = TEXTS.get(d.tid); T.docs.push(doc);
     d.s.forEach((x, i) => { const id = E.id(x.e); T.ids.push(id); const old = BY.get(id); if (!old || (!old.ar && x.a)) BY.set(id, { id, l: 0, en: x.e, ar: x.a || '', topic: 't', doc, i }); });
   }
+  for (const [k, f] of Object.entries(S.prefs)) if (f.v && f.e && k.startsWith('f:s:') && !BY.has(k.slice(4))) BY.set(k.slice(4), { id: k.slice(4), l: 0, en: f.e, ar: f.a || '', topic: 't' });
   if (set.text && !TEXTS.has(set.text)) set.text = '';
 }
 const keepTexts = () => LS.set('texts', DOCS) | LS.set('gone', gone);
@@ -82,7 +83,7 @@ function attach(c, local) {
     for (const d of q.docs) if (d.id.startsWith('txt-') && !gone.includes(d.id)) { live.add(d.id); if (!DOCS[d.id]?.dirty) DOCS[d.id] = JSON.parse(JSON.stringify(d.data())); }
     for (const id of Object.keys(DOCS)) if (!live.has(id) && !DOCS[id].dirty && Date.now() - (sentAt[id] || 0) > 15000) delete DOCS[id];
     keepTexts(); index(); if (cur && !cur.ar && BY.get(cur.id)?.ar) { cur.ar = BY.get(cur.id).ar; face(); if (done) $('ar').textContent = cur.ar; }
-    bar(); stats(); if (near('v2')) review(); if (near('v3')) texts();
+    if (cur) star(); bar(); stats(); if (near('v2')) review(); if (near('v5')) favs(); if (near('v3')) texts();
     sync('محفوظ بحسابك');
     if (first && (gone.length || Object.values(DOCS).some(d => d.dirty) || PARTS.some(p => Object.keys(E.diff(S[p], remote[p])).length))) save();
   }, () => { clearTimeout(late); dead = true; sync(local); });
@@ -117,11 +118,14 @@ function speak(t, rate = .92) {
 }
 
 // ---- the sentence on the page
-let ask = null, cur, errs, lastBad, peeked, done, isRev, queue = [], res, finalCheck = false;
+// Only listening is a test: nothing turns red until the sentence is handed in, and only then are mistakes kept.
+// Copying, glimpse and gaps show the text, so they are practice: instant red, nothing recorded.
+let ask = null, cur, errs, lastBad, peeked, done, graded, warned, isRev, queue = [], res, finalCheck = false;
 const inp = $('inp'), mir = $('mir');
 const hard = () => Object.keys(S.words).filter(w => S.words[w].ok < E.WORD_OK);
 const due = () => Object.entries(S.rev).filter(([id, r]) => r.b < E.MASTER && r.d <= dayNum() && BY.has(id)).sort((a, b) => a[1].d - b[1].d).map(x => x[0]);
-const passed = new Set();
+const passed = new Set(), hearing = () => cur?.word || set.mode === 'hear', quiet = () => hearing() && !graded && !peeked && !done;
+const setMode = m => { set.mode = m; LS.set('set', set); for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.v === m); };
 const near = id => { const r = $(id).getBoundingClientRect(); return r.top < innerHeight * 1.6 && r.bottom > -innerHeight; };
 const here = () => { const r = $('v1').getBoundingClientRect(); return r.top < innerHeight * .6 && r.bottom > innerHeight * .4; };
 const TRICKY = /(.)\1|ie|ei|ough|augh|ph|wh|kn|wr|mb\b|sc|tion|sion|ous|ence|ance|able|ible|ary|ery/g;
@@ -130,13 +134,13 @@ function pick() {
   while (queue.length) { const s = BY.get(queue.shift()); if (s) return s; }
   const T = TEXTS.get(set.text);
   if (T) {
-    const mine = new Set(T.ids), d = due().filter(id => mine.has(id) && id !== cur?.id); if (d.length) return BY.get(d[0]);
+    const mine = new Set(T.ids), d = set.mode === 'hear' ? due().filter(id => mine.has(id) && id !== cur?.id) : []; if (d.length) return BY.get(d[0]);
     let left = T.ids.filter(id => !S.seen[id] && id !== cur?.id); const now = left.filter(id => !passed.has(id));
     if (now.length) return BY.get(now[0]);
     if (left.length) { passed.clear(); return BY.get(left[0]); }
     return BY.get(T.ids[(T.ids.indexOf(cur?.id) + 1) % T.ids.length]);
   }
-  const d = set.habit ? [] : due().filter(id => id !== cur?.id); if (d.length) return BY.get(d[0]);
+  const d = set.habit || set.mode !== 'hear' ? [] : due().filter(id => id !== cur?.id); if (d.length) return BY.get(d[0]);
   const fits = s => set.habit ? s.id !== cur?.id && E.words(s.en).some(w => has(set.habit, E.key(w).k)) : s.id !== cur?.id && (set.lvl === '0' || s.l === +set.lvl);
   let pool = ALL.filter(s => fits(s) && (set.habit || set.topic === 'all' || s.topic === set.topic));
   const fresh = pool.filter(s => !S.seen[s.id]); if (fresh.length) pool = fresh;
@@ -149,10 +153,9 @@ function pick() {
 }
 const SR = window.claude?.use ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
 let drill = null;                       // { left: [words], total, first: how many right at first try }
-let looks = 0, lookTimer = 0, okBefore = 0, badBefore = 0;
+let looks = 0, lookTimer = 0;
 const flash = () => set.mode === 'flash' && !cur.word && !done && !peeked;
 function fade() { $('src').classList.toggle('gone', flash() && !!inp.value.trim() && !lookTimer); }
-const hearing = () => cur.word || set.mode === 'hear';
 const HABIT = { ie: ['ترتيب ie و ei', 'believe, receive'], double: ['الحروف المكررة', 'necessary, occurred'], silent: ['الحروف اللي ما تنلفظ', 'know, write, climb'], ending: ['نهايات الكلمات', 'possible, distance, nation'], vowel: ['حروف العلة (a e i o u)', 'definitely, separate'], sound: ['حروف صوتها متشابه (c s k ph)', 'decision, physical'], apos: ['الفارزة العليا', "don't, it's"], swap: ['حروف مبدّلة أماكنها', 'tomorrow'], other: ['أخطاء ثانية', ''] };
 const has = (h, w) => E.HAS[h]?.test(w);
 function holes(s) {
@@ -170,8 +173,8 @@ function source() {
 }
 const TOPIC = { a: 'بأسلوب', v: 'Valorant', f: 'Fallout Shelter', g: 'جمل عامة' };
 function load(s, draft = '') {
-  cur = s; looks = okBefore = badBefore = 0; clearTimeout(lookTimer); lookTimer = 0; $('heard').replaceChildren(); errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
-  isRev = !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
+  cur = s; looks = 0; graded = warned = false; clearTimeout(lookTimer); lookTimer = 0; $('heard').replaceChildren(); errs = new Set(); lastBad = {}; peeked = false; done = false; finalCheck = false;
+  isRev = set.mode === 'hear' && !!S.rev[s.id] && S.rev[s.id].b < E.MASTER;
   closePop(); hideTip(); $('fix').replaceChildren(); note('');
   $('tag').textContent = s.word ? 'اسمع الكلمة واكتبها' : (s.topic === 't' ? 'من نصوصي' : ['', 'B1', 'B2', 'C1'][s.l] + '، ' + TOPIC[s.topic] + (s.who ? ' ' + s.who : '')) + (isRev ? '، مراجعة: غلطت بيها قبل' : '');
   s.holes = holes(s);
@@ -182,8 +185,8 @@ function face() {
   const hear = hearing() && !done && !peeked, gap = set.mode === 'gap' && !cur.word && !done && !peeked;
   source(); fade(); $('mic').hidden = !SR || hear || gap || flash(); $('mode').hidden = !!cur.word;
   $('src').hidden = hear; $('ear').hidden = !hear;
-  $('peek').hidden = !hear && !gap && !flash(); $('peek').textContent = flash() ? 'لمحة ثانية' : cur.word ? 'اكشف الكلمة' : 'اكشف الجملة'; $('e1').textContent = cur.word ? 'اسمع الكلمة' : 'اسمع الجملة'; $('e3').hidden = !!cur.word; $('say').hidden = hear; $('show').hidden = done; $('skip').hidden = done;
-  $('next').textContent = done ? (cur.word ? 'التالي' : 'الجملة التالية') : 'تحقّق';
+  $('peek').hidden = !hear && !gap && !flash(); $('peek').textContent = flash() ? 'لمحة ثانية' : cur.word ? 'اكشف الكلمة' : 'اكشف الجملة'; $('e1').textContent = cur.word ? 'اسمع الكلمة' : 'اسمع الجملة'; $('e3').hidden = !!cur.word; $('say').hidden = hear; $('show').hidden = done || quiet(); $('skip').hidden = done; $('skip').textContent = graded ? 'عوفها، التالية' : 'غيرها'; star();
+  $('next').textContent = done ? (cur.word ? 'التالي' : 'الجملة التالية') : quiet() ? 'خلصت، صحّحها' : 'تحقّق';
   $('notr').hidden = !!cur.ar || hear || !!cur.word; $('ask').hidden = !ask; $('gt').href = 'https://translate.google.com/?sl=en&tl=ar&op=translate&text=' + encodeURIComponent(cur.en);
   const names = E.words(cur.en).map(w => w.replace(/[^A-Za-z']|'s$/g, '')).filter(w => NAMES.has(w));
   if (cur.word) $('ar').textContent = cur.ar;
@@ -192,12 +195,11 @@ function face() {
 function bar() {
   const T = TEXTS.get(set.text), on = !!(drill || T || set.habit); $('intext').hidden = !on; $('lvl').hidden = $('topic').hidden = on;
   $('tx').textContent = drill ? 'وقّف التدريب' : 'رجوع للجمل العادية';
-  if (drill) $('tt').textContent = 'كلماتي الصعبة، باقي ' + (drill.left.length + (done ? 0 : 1)) + ' من ' + drill.total;
+  if (drill) $('tt').textContent = (drill.name || 'كلماتي الصعبة') + '، باقي ' + (drill.left.length + (done || graded ? 0 : 1)) + ' من ' + drill.total;
   else if (set.habit) $('tt').textContent = 'تدريب: ' + HABIT[set.habit][0];
   else if (T) $('tt').textContent = T.title + '، ' + T.ids.filter(id => S.seen[id]).length + ' من ' + T.ids.length;
 }
-const leave = () => { if (!done && errs?.size) { record(false); errs = new Set(); save(); } };
-$('tx').onclick = () => { leave(); if (drill) drill = null; else set.text = set.habit = ''; LS.set('set', set); start(); };
+$('tx').onclick = () => { if (drill) drill = null; else set.text = set.habit = ''; LS.set('set', set); start(); };
 const asWord = w => ({ id: 'w:' + w, en: w, ar: GLOSS[w] || '', l: 0, topic: 'w', word: true });
 const start = () => {
   if (drill && !drill.left.length) { $('ds').textContent = 'خلصت الجولة: ' + drill.first + ' من ' + drill.total + ' صح من أول مرة.'; drill = null; load(pick()); return view(2); }
@@ -208,62 +210,83 @@ function note(t, c = '') { $('msg').textContent = t; $('msg').className = c; }
 function type() {
   const text = inp.value, arabic = /[\u0600-\u06ff]/.test(text);
   res = E.check(text, cur.en, { strict: set.strict && !cur.word, final: finalCheck });
-  const T = E.words(cur.en), fails = [];
-  mir.replaceChildren(); let at = 0;
-  res.tokens.forEach((o, n) => {
+  const T = E.words(cur.en), q = quiet();
+  mir.className = q ? 'quiet' : ''; mir.replaceChildren(); let at = 0;
+  if (!q) res.tokens.forEach((o, n) => {
     mir.append(text.slice(at, o.start));
     const x = el('span', (o.issue ? 'bad ' : res.state[o.t] === 'ok' ? 'ok ' : '') + (o.before.length ? 'gap' : '')); x.dataset.n = n;
     if (o.issue === 'wrong') for (let i = 0; i < o.raw.length; i++) o.bad.includes(i) ? x.append(el('i', '', o.raw[i])) : x.append(o.raw[i]);
     else x.textContent = o.raw;
     mir.append(x); at = o.end;
-    if (o.issue === 'wrong') { fails.push(o.t); if (!arabic && o.raw.length >= (lastBad[o.t]?.length || 0)) lastBad[o.t] = o.raw; }
-    for (const b of o.before) fails.push(b);
   });
   mir.append(text.slice(at) + '\u200b');
-  if (finalCheck) res.state.forEach((s, i) => s === 'skip' && fails.push(i));
   if (arabic) { note('الكيبورد على العربي، بدّله للإنجليزي (Alt + Shift).', 'no'); return; }
-  for (const f of fails) errs.add(f);
   fade();
-  const lit = res.state.filter(x => x === 'ok').length;
-if (lit !== okBefore || errs.size !== badBefore) { okBefore = lit; badBefore = errs.size; }
-  Stage.bad(res.tokens.filter(o => o.issue === 'wrong').flatMap(o => o.bad.map(i => (o.raw[i] || '').toLowerCase())));
-  if (!done) { if ($('msg').textContent && !fails.length) note(''); if (res.done && T.length) finish(); }
+  Stage.bad(q ? [] : res.tokens.filter(o => o.issue === 'wrong').flatMap(o => o.bad.map(i => (o.raw[i] || '').toLowerCase())));
+  if (!done) { if ($('msg').textContent && !finalCheck && (q || !res.tokens.some(o => o.issue || o.before.length))) note(''); if (res.done && T.length) finish(); }
   stats();
 }
-function bump(o) { const k = dayKey(), d = (S.days[k] ||= {}), x = d[dev] || { c: 0, g: 0, w: 0, e: 0 }, y = { ...x }; for (const f in o) y[f] += o[f]; d[dev] = y; }
-function record(completed) {
-  const T = E.words(cur.en), now = Date.now(), clean = !errs.size && !peeked, seenW = new Set();
+const tail = () => { let n = 0; for (let i = res.state.length - 1; i >= 0 && res.state[i] === 'skip'; i--) n++; return n; };
+function bump(o) { const k = dayKey(), d = (S.days[k] ||= {}), x = d[dev + era()] || {}, y = { c: 0, g: 0, w: 0, e: 0, h: 0, ...x }; for (const f in o) y[f] += o[f]; d[dev + era()] = y; }
+// Clearing the counters starts a new era; counts from earlier eras are ignored, also when an old computer syncs them back
+const zero = () => S.prefs.zero?.t || 0, era = () => zero() ? '_' + zero().toString(36) : '';
+// Called once per sentence, when it is handed in
+function record() {
+  graded = true;
+  const T = E.words(cur.en), now = Date.now(), seenW = new Set(), extra = res.tokens.filter(o => o.issue === 'extra').length;
+  if (!hearing()) { S.seen[cur.id] = 1; bump({ c: 1, w: T.length }); return true; }
+  errs = new Set(); lastBad = {};
+  if (!peeked) { for (const o of res.tokens) if (o.issue === 'wrong') { errs.add(o.t); lastBad[o.t] = o.raw; } res.state.forEach((x, i) => x === 'skip' && errs.add(i)); }
+  const clean = !errs.size && !extra && !peeked;
   if (cur.word) {
     const k = cur.en, old = S.words[k], first = !drill || !drill.missed.has(k);
-    S.words[k] = clean ? { ...old, n: old?.n || 0, bad: old?.bad || '', ok: Math.min(E.WORD_OK, (old?.ok || 0) + 1), t: now } : { n: (old?.n || 0) + 1, ok: 0, bad: lastBad[0] || old?.bad || '', t: now };
+    if (!clean) S.words[k] = { n: (old?.n || 0) + 1, ok: 0, bad: lastBad[0] || old?.bad || '', t: now };
+    else if (old?.n) S.words[k] = { ...old, ok: Math.min(E.WORD_OK, old.ok + 1), t: now };
     if (drill) { if (!clean) { drill.missed.add(k); drill.left.push(k); } else if (first) drill.first++; }
-    bump({ c: 0, g: 0, w: completed ? 1 : 0, e: errs.size }); return clean;
+    bump({ w: 1, h: 1, e: errs.size }); return clean;
   }
   T.forEach((w, i) => {
-    const k = E.key(w).k; if (!k || NAMES.has(w.replace(/[^A-Za-z]/g, ''))) return;
-    const old = S.words[k];
-    if (errs.has(i)) { S.words[k] = { n: (old && !seenW.has(k) ? old.n : seenW.has(k) ? old.n - 1 : 0) + 1, ok: 0, bad: lastBad[i] || old?.bad || '', t: now }; seenW.add(k); }
-    else if (completed && !peeked && old && !seenW.has(k) && old.ok < E.WORD_OK) { S.words[k] = { ...old, ok: old.ok + 1, t: now }; seenW.add(k); }
+    const k = E.key(w).k; if (!k || seenW.has(k) || NAMES.has(w.replace(/[^A-Za-z]/g, ''))) return;
+    const old = S.words[k], miss = T.findIndex((x, j) => errs.has(j) && E.key(x).k === k);
+    if (miss >= 0) { S.words[k] = { n: (old?.n || 0) + 1, ok: 0, bad: lastBad[miss] || old?.bad || '', t: now }; seenW.add(k); }
+    else if (!peeked && old && old.ok < E.WORD_OK) { S.words[k] = { ...old, ok: old.ok + 1, t: now }; seenW.add(k); }
   });
   const g = E.grade(S.rev[cur.id], clean, dayNum(), now); if (g) S.rev[cur.id] = g;
   S.seen[cur.id] = 1;
-  bump({ c: completed ? 1 : 0, g: completed && clean ? 1 : 0, w: completed ? T.length : 0, e: errs.size });
+  bump({ c: 1, g: clean ? 1 : 0, w: T.length, h: peeked ? 0 : T.length, e: errs.size + extra });
   return clean;
 }
+function kept() { save(); LS.set('cur', null); bar(); stats(); if (near('v2')) review(); }
 function finish() {
-  done = true; inp.readOnly = true; closePop();
-  const T = E.words(cur.en), clean = record(true), r = S.rev[cur.id];
-  hit(); Stage.bad([]); Stage.finish();
-  if (cur.word) note(clean ? 'صح.' : 'هاي الكلمة ترجعلك بآخر الجولة.', 'ok');
-  else if (clean) note(set.mode === 'flash' ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
-  else note(peeked && !errs.size ? 'كملت، بس لأنك كشفت الجملة راح ترجعلك باچر.' : 'صحّحتها. راح ترجعلك باچر حتى تثبت.', 'ok');
+  const late = graded, T = E.words(cur.en), clean = late ? false : record(), r = S.rev[cur.id];
+  done = true; inp.readOnly = true; closePop(); hit(); Stage.bad([]); Stage.finish();
+  if (!hearing()) note(set.mode === 'flash' && !peeked ? (looks ? 'صح، واحتاجيت ' + looks + ' لمحة.' : 'صح، ومن أول لمحة!') : 'صح.', 'ok');
+  else if (cur.word) note(clean ? 'صح.' : 'هاي الكلمة ترجعلك بآخر الجولة.', 'ok');
+  else if (clean) note(isRev && r?.b >= E.MASTER ? 'صح، وهاي الجملة صارت محفوظة عندك.' : 'صح، بدون ولا خطأ.', 'ok');
+  else note(peeked && !late ? 'كملت، بس لأنك كشفت الجملة راح ترجعلك باچر.' : 'صحّحتها. راح ترجعلك باچر حتى تثبت.', 'ok');
   $('fix').replaceChildren(...[...errs].sort((a, b) => a - b).map(i => { const p = el('span', 'en'); p.append(lastBad[i] ? el('del', '', lastBad[i]) : '', ' ', el('b', '', T[i])); return p; }));
-  $('ar').textContent = cur.ar; errs = new Set(); face(); save(); LS.set('cur', null); bar(); stats(); if (near('v2')) review();
+  $('ar').textContent = cur.ar; face(); kept();
 }
 function submit() {
   if (done) return start();
-  finalCheck = true; type();
-  if (!done) { note(inp.value.trim() ? 'بعد اكو أخطاء. صحّح الأحمر، أو دوس عليه حتى يطلعلك الصح.' : 'اكتب الجملة على السطر أول.', 'no'); if (!inp.value.trim()) { errs.clear(); finalCheck = false; stats(); } inp.focus({ preventScroll: true }); }
+  const first = quiet(), empty = !inp.value.trim();
+  if (empty) note(first ? 'اسمعها واكتبها أول.' : 'اكتب الجملة على السطر أول.', 'no');
+  else if (/[\u0600-\u06ff]/.test(inp.value)) type();
+  else {
+    finalCheck = true; res = E.check(inp.value, cur.en, { strict: set.strict && !cur.word, final: true });
+    const left = tail();
+    if (first && left && !warned && !res.done) { warned = true; finalCheck = false; note('بعد اكو كلام بآخر الجملة. كمّلها، أو دوس Enter مرة ثانية وأصحّحها هيچ.', 'no'); }
+    else {
+      if (first && !res.done) { record(); hit(); }
+      type();
+      if (!done) {
+        const more = left ? ' ناقص بالأخير ' + (left === 1 ? 'كلمة.' : left === 2 ? 'كلمتين.' : left + ' كلمات.') : '';
+        note(first ? (errs.size ? 'الأحمر غلط، وانضاف لأخطائك.' : 'اكو كلمة زايدة.') + more + ' صحّحه، أو دوس عليه حتى يطلعلك الصح.' : 'بعد اكو أخطاء.' + more + ' صحّح الأحمر، أو دوس عليه حتى يطلعلك الصح.', 'no');
+        if (first) { face(); kept(); }
+      }
+    }
+  }
+  if (!done) inp.focus({ preventScroll: true });
 }
 
 // ---- the correction appears only when asked for
@@ -283,16 +306,17 @@ function place(p, target, below) {
 }
 function closePop() { $('pop').hidden = true; } function hideTip() { $('tip').hidden = true; }
 inp.addEventListener('click', () => {
-  closePop(); if (done) return;
+  closePop(); if (done || quiet()) return;
   const p = inp.selectionStart; if (p !== inp.selectionEnd) return;
   const n = res.tokens.findIndex(o => p >= o.start && p <= o.end && (o.issue || o.before.length)); if (n >= 0) openPop(n);
 });
 $('show').onclick = () => {
   const n = res.tokens.findIndex(o => o.issue || o.before.length);
-  if (n >= 0) openPop(n); else note('ماكو أحمر هسه، كمّل كتابة.');
+  const left = finalCheck ? tail() : 0;
+  if (n >= 0) openPop(n); else note(left ? 'ناقص بالأخير: ' + E.words(cur.en).slice(-left).join(' ') : 'ماكو أحمر هسه، كمّل كتابة.');
   inp.focus({ preventScroll: true });
 };
-inp.addEventListener('input', e => { finalCheck = false; closePop(); type(); if (e.data) { const l = res.tokens[res.tokens.length - 1]; Stage.press(e.data.slice(-1), !(l && l.issue)); } if (!done && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
+inp.addEventListener('input', e => { finalCheck = warned = false; closePop(); type(); if (e.data) { const l = res.tokens[res.tokens.length - 1]; Stage.press(e.data.slice(-1), quiet() ? null : !(l && l.issue)); } if (!done && !graded && !cur.word) LS.set('cur', { id: cur.id, draft: inp.value }); });
 for (const ev of ['paste', 'drop']) inp.addEventListener(ev, e => { e.preventDefault(); note('هنا بس كتابة بالإيد، حتى تتعلم الإملاء.', 'no'); });
 
 // ---- the word card: where its spelling is tricky, its meaning, its relatives and other sentences that use it
@@ -303,7 +327,9 @@ function family(w) {
 }
 function card(w) {
   const d = $('card'), top = el('div', 'line'), say = el('button', 'go', 'اسمعها'), slow = el('button', '', 'ببطء'), shut = el('button', '', 'سد');
-  say.onclick = () => speak(w, .85); slow.onclick = () => speak(w, .5); shut.onclick = () => d.close(); top.append(say, slow, shut);
+  say.onclick = () => speak(w, .85); slow.onclick = () => speak(w, .5); shut.onclick = () => d.close(); const fv = el('button', '', isFav('f:w:' + w) ? '★ بالمفضلة' : '☆ للمفضلة'); fv.onclick = () => { toggleFav('f:w:' + w); fv.textContent = isFav('f:w:' + w) ? '★ بالمفضلة' : '☆ للمفضلة'; }; top.append(say, slow, fv);
+  if (S.words[w]?.n) { const dl = el('button', '', 'احذفها من أخطائي'); dl.onclick = () => { dropWords([w]); dl.textContent = 'انحذفت'; dl.disabled = true; }; top.append(dl); }
+  top.append(shut);
   const pic = el('div'); d.replaceChildren(pic, marked(w), el('p', 'mean', GLOSS[w] || 'ما عندي معنى لهاي الكلمة'), top);
   if (w.match(TRICKY)) d.append(el('p', 'soft', 'الحروف المضوّية هي مكان الغلط المعتاد.'));
   const mine = S.words[w]; if (mine?.n) d.append(el('p', 'soft', 'غلطت بيها ' + mine.n + (mine.bad ? '، وآخر مرة كتبتها: ' + mine.bad : '')));
@@ -358,8 +384,8 @@ $('e2').onclick = () => { speak(cur.en, .55); inp.focus({ preventScroll: true })
 $('e3').onclick = () => { $('ar').textContent = cur.ar || 'هاي الجملة بعدها ما مترجمة.'; inp.focus({ preventScroll: true }); };
 $('peek').onclick = () => {
   if (flash()) { looks++; clearTimeout(lookTimer); lookTimer = setTimeout(() => { lookTimer = 0; fade(); }, 2500); fade(); return inp.focus({ preventScroll: true }); }
-  peeked = true; $('ar').textContent = ''; face(); inp.focus({ preventScroll: true }); };
-$('skip').onclick = () => { if (cur.word && drill && !errs.size && !peeked) { drill.left.push(cur.en); return start(); } passed.add(cur.id); if (errs.size || peeked) { record(false); errs = new Set(); save(); } start(); };
+  peeked = true; $('ar').textContent = ''; face(); type(); inp.focus({ preventScroll: true }); };
+$('skip').onclick = () => { if (cur.word && drill && !graded) drill.left.push(cur.en); passed.add(cur.id); start(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closePop(); hideTip(); return; }
   if (!here() || $('card').open) return;
@@ -369,26 +395,27 @@ addEventListener('keydown', e => {
 });
 function seg(id, key) {
   const paint = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === set[key]); };
-  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && !done && !inp.value) { $('ar').textContent = ''; face(); if (v === 'hear') speak(cur.en); inp.focus({ preventScroll: true }); } else { if (!done && errs.size) { record(false); errs = new Set(); save(); } start(); } };
+  $(id).onclick = e => { const v = e.target.dataset.v; if (v == null || v === set[key]) return; set[key] = v; LS.set('set', set); paint(); if (key === 'mode' && v !== 'hear' && !done && !inp.value) { $('ar').textContent = ''; face(); type(); inp.focus({ preventScroll: true }); } else start(); };
   paint();
 }
 seg('mode', 'mode');
-for (const k of ['lvl', 'topic']) { $(k).value = set[k]; $(k).onchange = () => { leave(); set[k] = $(k).value; LS.set('set', set); start(); }; }
+for (const k of ['lvl', 'topic']) { $(k).value = set[k]; $(k).onchange = () => { set[k] = $(k).value; LS.set('set', set); start(); }; }
 for (const k of ['strict', 'auto']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; LS.set('set', set); if (!done) type(); }; }
 $('mch').hidden = !SR;
 $('voice').onchange = () => { set.voice = $('voice').value; LS.set('set', set); speak('This is how I sound.'); };
 
 // ---- counters and the review page
-const sum = k => Object.values(S.days[k] || {}).reduce((a, x) => ({ c: a.c + x.c, g: a.g + x.g, w: a.w + x.w, e: a.e + x.e }), { c: 0, g: 0, w: 0, e: 0 });
+const sum = k => Object.entries(S.days[k] || {}).filter(([d]) => (d.match(/_.*$/)?.[0] || '') === era()).reduce((a, [, x]) => { for (const f in a) a[f] += x[f] || 0; return a; }, { c: 0, g: 0, w: 0, e: 0, h: 0 });
+const reached = k => (S.prefs[k]?.t || 0) > zero();
 const goal = () => S.prefs.goal?.v || 20;
-function hit() { const k = 'h:' + dayKey(); if (!S.prefs[k] && sum(dayKey()).c >= goal()) S.prefs[k] = { v: 1, t: Date.now() }; }
-function streak() { let n = 0; const d = new Date(); if (!S.prefs['h:' + dayKey(d)]) d.setDate(d.getDate() - 1); while (S.prefs['h:' + dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+function hit() { const k = 'h:' + dayKey(); if (!reached(k) && sum(dayKey()).c >= goal()) S.prefs[k] = { v: 1, t: Date.now() }; }
+function streak() { let n = 0; const d = new Date(); if (!reached('h:' + dayKey(d))) d.setDate(d.getDate() - 1); while (reached('h:' + dayKey(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 $('goal').onchange = () => { S.prefs.goal = { v: +$('goal').value, t: Date.now() }; hit(); save(); stats(); };
 function stats() {
   $('goal').value = goal();
-  const t = sum(dayKey()), live = errs ? errs.size : 0, e = t.e + live, typed = t.w + (done ? 0 : (res?.state.filter(s => s === 'ok').length || 0));
-  $('n1').textContent = t.g; $('n2').textContent = typed; $('n3').textContent = e;
-  $('n4').textContent = typed ? Math.max(0, Math.round(100 * (1 - Math.min(e, typed) / typed))) + '%' : '–';
+  const t = sum(dayKey()), typed = t.w + (done || !cur || hearing() ? 0 : (res?.state.filter(s => s === 'ok').length || 0));
+  $('n1').textContent = t.g; $('n2').textContent = typed; $('n3').textContent = t.e;
+  $('n4').textContent = t.h ? Math.round(100 * (1 - Math.min(t.e, t.h) / t.h)) + '%' : '–';
   const g = goal(), n = Math.min(t.c, g), run = streak();
 $('g1').textContent = t.c >= g ? 'كملت هدفك، والكيبورد كله ملوّن! ' + t.c + ' جملة' : t.c + ' من ' + g + ' جملة اليوم'; $('g2').style.width = 100 * n / g + '%'; $('g3').textContent = run > 1 ? run + ' أيام ورا بعض' : ''; Stage.set(n / g);
   const d = due().length; $('due').hidden = !d; $('due').textContent = d;
@@ -404,7 +431,7 @@ function spellOut(w, sample) {
 $('stage-word').onclick = () => card(spelled);
 function review() {
   const today = dayNum(), open = Object.entries(S.rev).filter(([id, r]) => r.b < E.MASTER && BY.has(id)).sort((a, b) => a[1].d - b[1].d), d = due().length;
-  const learned = Object.values(S.rev).filter(r => r.b >= E.MASTER).length;
+  const learned = Object.values(S.rev).filter(r => r.n && r.b >= E.MASTER).length;
   $('cl').textContent = (!open.length ? 'ماكو جمل للمراجعة هسه.' : d ? 'اليوم عندك ' + d + ' للمراجعة، من أصل ' + open.length + ' جملة غلطت بيها.' : 'ماكو مراجعة مستحقة اليوم. عندك ' + open.length + ' جملة راجعة بالأيام الجاية.') + (learned ? ' حفظت لحد هسه ' + learned + '.' : '');
   $('rn').hidden = !open.length;
   const H = {}; for (const [w, x] of Object.entries(S.words)) { const h = x.bad && E.habit(w, x.bad); if (h) { (H[h] ||= { n: 0, ex: [] }).n += x.n; H[h].ex.push([w, x]); } }
@@ -414,11 +441,11 @@ function review() {
     const r = el('div', 'hb'), m = el('div', 'meter'), f = el('i'), ex = el('p'); f.style.width = 100 * x.n / most + '%'; m.append(f);
     x.ex.sort((a, b) => b[1].n - a[1].n).slice(0, 3).forEach(([w, y], i) => ex.append(i ? '، ' : '', el('span', 'en', w)));
     ex.className = 'soft'; ex.append('، أخطاء: ' + x.n); r.append(cell(el('b', '', HABIT[h][0]), ex));
-    if (E.HAS[h]) { const b = el('button', '', 'درّبني'); b.onclick = () => { leave(); drill = null; queue = []; set.text = ''; set.habit = h; LS.set('set', set); view(1); start(); }; r.append(b); } r.append(m);
+    if (E.HAS[h]) { const b = el('button', '', 'درّبني'); b.onclick = () => { drill = null; queue = []; set.text = ''; set.habit = h; LS.set('set', set); view(1); start(); }; r.append(b); } r.append(m);
     return r;
   }));
   $('dr').hidden = !hard().length;
-  const ws = Object.entries(S.words).sort((a, b) => (a[1].ok >= E.WORD_OK) - (b[1].ok >= E.WORD_OK) || b[1].n - a[1].n).slice(0, 200);
+  const ws = Object.entries(S.words).filter(x => x[1].n).sort((a, b) => (a[1].ok >= E.WORD_OK) - (b[1].ok >= E.WORD_OK) || b[1].n - a[1].n).slice(0, 200);
   const cut = (list, box, n) => { const more = list.length > n && !box.dataset.all ? el('button', '', 'اعرض الكل (' + list.length + ')') : null; if (more) more.onclick = () => { box.dataset.all = 1; review(); }; return [box.dataset.all ? list : list.slice(0, n), more]; };
   const [wv, wm] = cut(ws, $('wl'), 10);
   $('wl').replaceChildren(...(ws.length ? wv.map(([w, x]) => {
@@ -426,22 +453,58 @@ function review() {
     if (i) { pic.src = i.src; pic.alt = ''; pic.loading = 'lazy'; pic.onerror = () => { pic.style.visibility = 'hidden'; }; }
     b.append(el('span', 'en', w)); b.title = 'افتح بطاقتها'; r.onclick = () => card(w); r.onpointerenter = () => spellOut(w);
     info.append((GLOSS[w] || '') + '، أخطاء: ' + x.n); if (x.bad) info.append('، كتبتها ', el('del', 'en', x.bad));
-    r.append(pic, cell(b, info), dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK)); return r;
-  }) : [el('p', '', 'أي كلمة تغلط بيها تنضاف هنا ويا معناها وصورتها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
+    r.append(pic, cell(b, info), cell(dots(Math.min(x.ok, E.WORD_OK), E.WORD_OK), quick('احذفها', () => dropWords([w])))); return r;
+  }) : [el('p', '', 'أي كلمة تطلع غلط بعد ما تخلص جملة بـ "أسمع وأكتب" تنضاف هنا ويا معناها وصورتها، وتعتبر محفوظة بعد ما تكتبها صح 3 مرات ورا بعض.')]));
   if (wm) $('wl').append(wm);
   spellOut(ws[0]?.[0] || 'necessary', !ws.length);
   $('sl').replaceChildren(...(open.length ? open.slice(0, 8).map(([id, r]) => {
     const x = el('div', 'st'), n = r.d - today;
-    x.append(cell(dots(r.b, E.MASTER), ' ', el('small', '', n <= 0 ? 'اليوم' : n === 1 ? 'باچر' : 'بعد ' + n + ' أيام')), el('div', 'en', BY.get(id).en)); return x;
-  }) : [el('p', '', 'الجملة اللي تغلط بيها ترجعلك بعد يوم، بعدين 3 أيام، وبعدين 7 و14. إذا غلطت بيها مرة ثانية ترجع من البداية.')]));
+    x.append(cell(dots(r.b, E.MASTER), ' ', el('small', '', n <= 0 ? 'اليوم' : n === 1 ? 'باچر' : 'بعد ' + n + ' أيام')), el('div', 'en', BY.get(id).en), quick('احذفها من المراجعة', () => dropRev([id]))); return x;
+  }) : [el('p', '', 'الجملة اللي تغلط بيها بالسماع ترجعلك بعد يوم، بعدين 3 أيام، وبعدين 7 و14. إذا غلطت بيها مرة ثانية ترجع من البداية.')]));
   const L = []; for (let i = 13; i >= 0; i--) { const t = new Date(); t.setDate(t.getDate() - i); L.push([t.getDate(), sum(dayKey(t)).c]); }
   const top = Math.max(1, ...L.map(x => x[1]));
   $('days').replaceChildren(...L.map(([n, c]) => { const x = el('div'), s = el('s'); s.style.height = c / top * 110 + 'px'; x.append(el('span', '', c || ''), s, el('span', '', n)); return x; }));
 }
-function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
-for (const i of [1, 2, 3]) $('t' + i).onclick = () => view(i);
-$('dr').onclick = () => { leave(); const w = hard().sort((a, b) => S.words[a].ok - S.words[b].ok || S.words[b].n - S.words[a].n || Math.random() - .5).slice(0, 10); drill = { left: w, total: w.length, first: 0, missed: new Set() }; $('ds').textContent = ''; view(1); start(); };
-$('rn').onclick = () => { drill = null; set.text = set.habit = ''; LS.set('set', set); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); leave(); view(1); start(); };
+// ---- deleting: a newer empty record is kept, so another computer cannot bring the old one back
+function quick(t, fn) { const b = el('button', 'x', t); b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
+function dropWords(list) { const t = Date.now(); for (const w of list) S.words[w] = { n: 0, ok: E.WORD_OK, bad: '', t }; if (drill) { drill.left = drill.left.filter(w => !list.includes(w)); } save(); review(); bar(); }
+function dropRev(list) { const t = Date.now(); for (const id of list) S.rev[id] = { b: E.MASTER, d: 0, n: 0, t }; queue = queue.filter(id => !list.includes(id)); save(); review(); stats(); }
+function wipe(id, count, fn) {
+  const b = $(id), label = b.textContent; let back = 0;
+  b.onclick = () => {
+    const n = count(); if (!n) { $('zs').textContent = 'ماكو شي ينحذف.'; return; }
+    if (!back) { b.textContent = 'أكيد؟ دوس مرة ثانية'; b.classList.add('sure'); back = setTimeout(reset, 5000); return; }
+    clearTimeout(back); reset(); fn(); $('zs').textContent = 'تم: ' + label + '.';
+  };
+  const reset = () => { back = 0; b.textContent = label; b.classList.remove('sure'); };
+}
+const wordsIn = () => Object.keys(S.words).filter(w => S.words[w].n), revIn = () => Object.keys(S.rev).filter(id => S.rev[id].n);
+wipe('z1', () => Object.keys(S.days).some(k => { const x = sum(k); return x.c + x.w + x.e; }), () => { S.prefs.zero = { v: 1, t: Date.now() }; save(); stats(); review(); });
+wipe('z2', () => wordsIn().length, () => dropWords(wordsIn()));
+wipe('z3', () => revIn().length, () => dropRev(revIn()));
+
+// ---- favourites live in the synced preferences: "f:w:word" and "f:s:sentence id"
+const favKey = s => (s.word ? 'f:w:' + s.en : 'f:s:' + s.id), isFav = k => !!S.prefs[k]?.v;
+function toggleFav(k, s) { S.prefs[k] = { v: isFav(k) ? 0 : 1, t: Date.now(), ...(s && s.topic === 't' ? { e: s.en, a: s.ar || '' } : {}) }; save(); star(); favs(); }
+function star() { const on = isFav(favKey(cur)), b = $('fav'); b.textContent = on ? '★ بالمفضلة' : '☆ للمفضلة'; b.setAttribute('aria-pressed', on); b.hidden = !!cur.word && quiet(); }
+$('fav').onclick = () => { toggleFav(favKey(cur), cur); inp.focus({ preventScroll: true }); };
+const favList = p => Object.entries(S.prefs).filter(([k, f]) => f.v && k.startsWith(p)).sort((a, b) => b[1].t - a[1].t).map(x => x[0].slice(p.length));
+function favs() {
+  const ss = favList('f:s:').filter(id => BY.has(id)), ws = favList('f:w:');
+  $('fs').hidden = !ss.length; $('fw').hidden = !ws.length; $('f0').hidden = !!(ss.length + ws.length);
+  $('fsl').replaceChildren(...ss.map(id => { const s = BY.get(id), x = el('div', 'st'), l = el('div', 'line'); l.append(quick('اسمع', () => speak(s.en)), quick('شيلها', () => toggleFav('f:s:' + id))); x.append(el('div', 'en', s.en), el('p', 'soft', s.ar), l); return x; }));
+  $('fwl').replaceChildren(...ws.map(w => {
+    const r = el('div', 'wd'), i = Pics.symbol(w), pic = i ? el('img', 'ico') : el('span'), b = el('button'); if (i) { pic.src = i.src; pic.alt = ''; pic.loading = 'lazy'; pic.onerror = () => { pic.style.visibility = 'hidden'; }; }
+    b.append(el('span', 'en', w)); r.onclick = () => card(w); r.append(pic, cell(b, el('small', '', GLOSS[w] || '')), quick('شيلها', () => toggleFav('f:w:' + w))); return r;
+  }));
+}
+$('fst').onclick = () => { drill = null; set.text = set.habit = ''; setMode('hear'); queue = favList('f:s:').filter(id => BY.has(id)); view(1); start(); };
+$('fwt').onclick = () => { const l = favList('f:w:'); drill = { name: 'كلمات المفضلة', left: l, total: l.length, first: 0, missed: new Set() }; view(1); start(); };
+
+function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 5) favs(); if (n === 4) $('opts').open = true; if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
+for (const i of [1, 2, 5, 3, 4]) $('t' + i).onclick = () => view(i);
+$('dr').onclick = () => { const w = hard().sort((a, b) => S.words[a].ok - S.words[b].ok || S.words[b].n - S.words[a].n || Math.random() - .5).slice(0, 10); drill = { left: w, total: w.length, first: 0, missed: new Set() }; $('ds').textContent = ''; view(1); start(); };
+$('rn').onclick = () => { drill = null; set.text = set.habit = ''; setMode('hear'); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); view(1); start(); };
 
 // ---- pasted texts
 let parsed = [], cntTimer = 0, job = null;
@@ -461,7 +524,7 @@ $('add').onclick = () => {
   if ($('trn').checked && ask) translate(tid);
   test(tid);
 };
-function test(tid) { leave(); drill = null; set.habit = ''; set.text = tid; LS.set('set', set); passed.clear(); queue = []; view(1); start(); }
+function test(tid) { drill = null; set.habit = ''; set.text = tid; LS.set('set', set); passed.clear(); queue = []; view(1); start(); }
 const WHY = { not_granted: 'ما انطيت السماح لـ Claude، فالترجمة موقفة. تگدر تستخدم رابط ترجمة Google جوه كل جملة.', rate_limited: 'وصلت حد الاستخدام هسه. كمّل الترجمة بعدين من نفس الزر.', cancelled: 'وقّفت الترجمة. اللي ترجم انحفظ.' };
 let chromeTr = null;
 async function batch(items, signal) {
@@ -512,7 +575,7 @@ function texts() {
     const acts = el('div', 'line'); acts.append(btn(did === T.ids.length ? 'اختبار من جديد' : did ? 'كمّل الاختبار' : 'اختبار', () => test(T.id), 'go'));
     if (job?.tid === T.id) acts.append(btn('وقّف الترجمة', () => job?.ctl.abort())); else if (no && ask && !job) acts.append(btn('ترجم الباقي (' + no + ')', () => translate(T.id)));
     acts.append(btn(open.has(T.id) ? 'سد الجمل' : 'شوف الجمل', () => { open.has(T.id) ? open.delete(T.id) : open.add(T.id); texts(); }));
-    const del = btn('احذف', () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'أكيد؟ دوس مرة ثانية'; return; } if (job?.tid === T.id) job.ctl.abort(); for (const d of T.docs) { delete DOCS[d]; gone.push(d); } const was = set.text === T.id; index(); keepTexts(); LS.set('set', set); save(); if (was) { errs = new Set(); load(pick()); } texts(); }); acts.append(del);
+    const del = btn('احذف', () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'أكيد؟ دوس مرة ثانية'; return; } if (job?.tid === T.id) job.ctl.abort(); for (const d of T.docs) { delete DOCS[d]; gone.push(d); } const was = set.text === T.id; index(); keepTexts(); LS.set('set', set); save(); if (was) load(pick()); texts(); }); acts.append(del);
     x.append(el('h3', '', T.title), m, el('p', 'soft', 'كتبت ' + did + ' من ' + T.ids.length + ' جملة' + (no ? '، و' + no + ' بدون ترجمة' : '')), acts);
     if (open.has(T.id)) { const ol = el('ol', 'en'); ol.append(...T.ids.map(id => { const s = BY.get(id), li = el('li', '', s.en); if (s.ar) li.append(el('p', '', s.ar)); return li; })); x.append(ol); }
     return x;
@@ -540,8 +603,8 @@ function sane(s) {
   for (const [k] of ents(s?.seen)) o.seen[k] = 1;
   for (const [k, r] of ents(s?.rev)) o.rev[k] = { b: num(r?.b), d: num(r?.d), n: num(r?.n, 1), t: num(r?.t) };
   for (const [k, r] of ents(s?.words)) o.words[k] = { n: num(r?.n), ok: num(r?.ok), bad: str(r?.bad), t: num(r?.t) };
-  for (const [k, r] of ents(s?.prefs)) o.prefs[k] = { v: num(r?.v, 1), t: num(r?.t) };
-  for (const [k, r] of ents(s?.days)) if (/^\d{4}-\d\d-\d\d$/.test(k)) for (const [d, c] of ents(r)) (o.days[k] ||= {})[d] = { c: num(c?.c), g: num(c?.g), w: num(c?.w), e: num(c?.e) };
+  for (const [k, r] of ents(s?.prefs)) o.prefs[k] = { v: num(r?.v, 1), t: num(r?.t), ...(r?.e ? { e: str(r.e), a: str(r.a) } : {}) };
+  for (const [k, r] of ents(s?.days)) if (/^\d{4}-\d\d-\d\d$/.test(k)) for (const [d, c] of ents(r)) (o.days[k] ||= {})[d] = { c: num(c?.c), g: num(c?.g), w: num(c?.w), e: num(c?.e), h: num(c?.h) };
   return o;
 }
 async function restore(code) {
@@ -551,13 +614,15 @@ async function restore(code) {
     code = code.replace(/\s+/g, ''); if (!code.startsWith(MARK)) throw 0;
     d = JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(code.slice(MARK.length)), c => c.charCodeAt(0)), new DecompressionStream('gzip'))));
   } catch { return say('هذا الكود مو كامل أو مو من هذا البرنامج. انسخه كله من جديد.', 1); }
-  S = E.merge(S, sane(d.state)); let n = 0;
+  const old = sane(d.state), t = Date.now(); let n = 0;
+  for (const p of ['words', 'rev']) for (const [k, x] of Object.entries(old[p])) if (x.n && S[p][k] && !S[p][k].n) x.t = t; // deleted here, but asked for back
+  S = E.merge(S, old);
   for (const [k, x] of ents(d.texts)) if (/^txt-[\w-]{1,60}$/.test(k) && !DOCS[k] && Array.isArray(x?.s)) {
     const s = x.s.filter(y => typeof y?.e === 'string' && E.words(y.e).length).map(y => ({ e: str(y.e), a: str(y.a) })); if (!s.length) continue;
     DOCS[k] = { tid: str(x.tid) || k, title: str(x.title) || 'نص', k: num(x.k), t: num(x.t), s, dirty: Date.now() }; gone = gone.filter(g => g !== k); n++;
   }
-  keepTexts(); index(); save(); bar(); stats(); $('bt').value = '';
-  say('رجعت النسخة: ' + Object.keys(S.seen).length + ' جملة، ' + Object.keys(S.words).length + ' كلمة صعبة، ' + TEXTS.size + ' نص.');
+  keepTexts(); index(); save(); bar(); stats(); review(); favs(); $('bt').value = '';
+  say('رجعت النسخة: ' + Object.keys(S.seen).length + ' جملة، ' + wordsIn().length + ' كلمة صعبة، ' + TEXTS.size + ' نص.');
 }
 $('b1').onclick = async () => {
   const c = await pack();
@@ -580,15 +645,15 @@ addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.me
   const words = 'necessary rhythm although definitely receive occasionally believe strategy separate thought'.split(' '), row = $('mq1');
   for (let r = 0; r < 2; r++) for (const w of words) { let at = 0; for (const m of w.matchAll(TRICKY)) { row.append(w.slice(at, m.index), el('mark', '', m[0])); at = m.index + m[0].length; } row.append(w.slice(at), el('i', '', '/')); }
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let wait = 0;
-  const onScroll = () => { wait = 0; const r = row.parentElement.getBoundingClientRect(); if (!calm && r.top < innerHeight && r.bottom > 0) row.style.transform = 'translateX(' + (r.top - innerHeight) * .9 + 'px)'; const mid = innerHeight * .45; for (const i of [1, 2, 3]) { const b = $('v' + i).getBoundingClientRect(); const now = b.top <= mid && b.bottom > mid; if (now && $('t' + i).getAttribute('aria-selected') !== 'true') { if (i === 2) review(); if (i === 3) texts(); } $('t' + i).setAttribute('aria-selected', now); } };
+  const onScroll = () => { wait = 0; const r = row.parentElement.getBoundingClientRect(); if (!calm && r.top < innerHeight && r.bottom > 0) row.style.transform = 'translateX(' + (r.top - innerHeight) * .9 + 'px)'; const mid = innerHeight * .45, end = scrollY + innerHeight > document.documentElement.scrollHeight - 4; for (const i of [1, 2, 5, 3, 4]) { const b = $('v' + i).getBoundingClientRect(); const now = end ? i === 4 : b.top <= mid && b.bottom > mid; if (now && $('t' + i).getAttribute('aria-selected') !== 'true') { if (i === 2) review(); if (i === 5) favs(); if (i === 3) texts(); } $('t' + i).setAttribute('aria-selected', now); } };
   addEventListener('scroll', () => { wait ||= requestAnimationFrame(onScroll); }, { passive: true }); onScroll();
   const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' }); document.querySelectorAll('[data-r]').forEach(x => seen.observe(x));
-  const fill = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) e.target.id === 'v2' ? review() : texts(); }, { rootMargin: '60% 0px' }); fill.observe($('v2')); fill.observe($('v3'));
+  const fill = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) e.target.id === 'v2' ? review() : e.target.id === 'v5' ? favs() : texts(); }, { rootMargin: '60% 0px' }); fill.observe($('v2')); fill.observe($('v3')); fill.observe($('v5'));
 }
 
 const was = LS.get('cur', null);
 load(was && BY.get(was.id) || pick(), was && BY.has(was.id) ? was.draft : '');
-stats(); review(); texts();
+stats(); review(); favs(); texts();
 if (LS.get('opened', '') === DAYSEEN) { history.scrollRestoration = 'manual'; $('v1').scrollIntoView(); inp.focus({ preventScroll: true }); } else if (was) $('hi').textContent = 'هلا بيك مرة ثانية. نكمّل من وين وصلت.';
 LS.set('opened', DAYSEEN);
 connect().catch(() => sync('محفوظ على هاي الحاسبة بس'));

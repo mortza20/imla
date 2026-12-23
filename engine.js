@@ -103,7 +103,7 @@ const Engine = (() => {
       Object.assign(o.seen, s.seen);
       for (const p of ['rev', 'words', 'prefs']) for (const [k, v] of Object.entries(s[p] || {})) if (!o[p][k] || v.t > o[p][k].t) o[p][k] = v;
       for (const [d, devs] of Object.entries(s.days || {})) for (const [dev, c] of Object.entries(devs)) {
-        const x = (o.days[d] ||= {})[dev] ||= { c: 0, g: 0, w: 0, e: 0 };
+        const x = (o.days[d] ||= {})[dev] ||= { c: 0, g: 0, w: 0, e: 0, h: 0 };
         for (const f in x) x[f] = Math.max(x[f], c[f] || 0);
       }
     }
