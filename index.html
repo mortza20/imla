@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>إملاء إنجليزي</title>
-<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. A 3D keyboard assembles while scrolling and reacts to every typed letter; dictation is marked only after the sentence is finished, and the correct word appears only on request. Has copy, vanishing, gap and listening modes, favourites, spaced repetition, a hard-word drill, picture cards, pasted YouTube transcripts and backup. Similar to a typing tutor or flashcard app.">
+<meta name="claude:search" content="An English spelling and dictation trainer with an Arabic interface. A 3D keyboard assembles while scrolling and reacts to every typed letter; dictation is marked only after the sentence is finished, and the correct word appears only on request. Has copy, vanishing, gap and listening modes, favourites, spaced repetition, a hard-word drill, a crossword built from the learner's mistakes, picture cards, pasted YouTube transcripts and backup. Similar to a typing tutor or flashcard app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
@@ -35,7 +35,7 @@ h1,h2,h3,p{margin:0}h2{font-size:clamp(38px,6.4vw,88px);line-height:1.12;font-we
 h1{font-size:clamp(64px,14.5vw,230px);line-height:1.05;font-weight:800;letter-spacing:-.035em}
 .sub{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;margin-top:1vh}.sub p{font-size:clamp(18px,2vw,26px);font-weight:500;max-width:24em}.sub .go{font-size:20px;padding:12px 34px;min-height:60px}.sub .go:hover{background:#fff}
 </style>
-<header id="top"><div role="tablist"><button id="t1" role="tab" aria-selected="false">التمرين</button><button id="t2" role="tab" aria-selected="false">أخطائي<span id="due" hidden></span></button><button id="t5" role="tab" aria-selected="false">المفضلة</button><button id="t3" role="tab" aria-selected="false">نصوصي</button><button id="t4" role="tab" aria-selected="false">الإعدادات</button><span id="sync" role="status"></span><button id="acct" hidden></button></div></header>
+<header id="top"><div role="tablist"><button id="t1" role="tab" aria-selected="false">التمرين</button><button id="t2" role="tab" aria-selected="false">أخطائي<span id="due" hidden></span></button><button id="t6" role="tab" aria-selected="false">متقاطعة</button><button id="t5" role="tab" aria-selected="false">المفضلة</button><button id="t3" role="tab" aria-selected="false">نصوصي</button><button id="t4" role="tab" aria-selected="false">الإعدادات</button><span id="sync" role="status"></span><button id="acct" hidden></button></div></header>
 <section id="hero"><div class="w"><h1>اكتبها صح.</h1><div class="sub"><p id="hi">إملاء إنجليزي، والكيبورد يرد عليك بكل حرف.</p><button class="go" id="begin">ابدأ اكتب</button></div></div></section>
 
 <style>
@@ -99,6 +99,16 @@ h1{font-size:clamp(64px,14.5vw,230px);line-height:1.05;font-weight:800;letter-sp
 .hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:14px 0;border-bottom:1.5px solid var(--rule)}.hb .meter{grid-column:1/-1}.hb .meter i{background:#6d79f2}
 .wd .x,.st .x{border:1.5px solid var(--rule)!important;border-radius:999px;min-height:36px;padding:2px 14px;font-size:14px;margin-top:6px}.wd .x:hover,.st .x:hover{background:var(--act)!important;color:#fff!important}.wd>div:last-child{text-align:center}
 .sure{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
+#v6{--soft:#2f5a50;--rule:#26262f2e;--side:#8fcdbb;background:#c5efe2;padding-block:12vh 14vh}#v6 label{display:inline-flex;gap:8px;align-items:center}
+#cwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px 5vw;margin-top:4vh;align-items:start}@media(max-width:960px){#cwrap{grid-template-columns:minmax(0,1fr)}}
+#cwrap>div:first-child{container-type:inline-size}
+#cq{display:flex;gap:20px;align-items:center;min-height:150px}#cq>div{flex:1}#cp{width:118px;height:118px;object-fit:contain;background:#fff;border-radius:26px;padding:8px}#cd{font-weight:600;font-size:15px}#cm{font-size:clamp(26px,2.8vw,40px);font-weight:800;line-height:1.3}#cx{font-size:19px;text-align:right}#cx i{font-style:normal;letter-spacing:2px;font-weight:700}
+#cb{direction:ltr;display:grid;--s:min(100cqw/var(--c),max(30px,min(56px,(100vh - 330px)/var(--r))));grid-template-columns:repeat(var(--c),var(--s));grid-auto-rows:var(--s);margin:22px 0 14px;justify-content:start;position:relative}
+.sq{margin:2px 2px 6px;border-radius:24%;background:#fff;box-shadow:0 4px 0 var(--side);position:relative;display:grid;place-items:center;cursor:pointer;transition:transform .12s,background .15s}.sq b{font:700 calc(var(--s)*.5)/1 "Atkinson Hyperlegible",Verdana,sans-serif}.sq sup{position:absolute;left:14%;top:8%;font-size:max(10px,calc(var(--s)*.19));line-height:1;color:var(--soft);font-weight:600}
+.sq.in{background:#fff3b8;box-shadow:0 4px 0 #dcc65f}.sq.at{background:#ffd84d;box-shadow:0 0 0 3px #26262f;transform:translateY(3px)}.sq.red b{color:var(--red);text-decoration:underline}.sq.red{background:#ffdfe4;box-shadow:0 4px 0 #e79aa7}.sq.red.at{box-shadow:0 0 0 3px #26262f}.sq.giv b{color:#5561e6}
+.sq.won{background:var(--li);box-shadow:0 4px 0 #b9cf62;animation:hop .6s calc(var(--i)*45ms) backwards}@keyframes hop{40%{transform:translateY(-16px)}}
+#ci{z-index:1;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}#cn{min-height:28px;font-weight:600;margin-bottom:8px}#cn.no{color:#b3002a}#cn.ok{color:#00603c}#ce{scroll-margin-top:90px;min-height:150px;display:grid;align-content:center}#cw1{font-size:clamp(26px,2.8vw,40px);font-weight:800;line-height:1.3}
+#clues{display:grid;gap:26px}#clues button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:start;border:0;border-radius:16px;padding:6px 12px}#clues button:hover{background:#ffffff99;color:var(--ink)}#clues [aria-current=true]{background:#fff!important}#clues small{color:var(--soft);font-size:14px}#clues .full span{opacity:.62}
 #v5{--soft:#6b4256;--rule:#26262f2e;background:#ffe0ec;padding-block:12vh 14vh}#v5 .two{margin-top:5vh}#v5 h3+button{margin-block:12px}
 #days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;align-items:end;height:190px;margin-top:18px}#days div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}#days s{display:block;background:#6d79f2;border-radius:7px;min-height:3px}
 </style>
@@ -134,6 +144,15 @@ footer{margin-top:9vh;font-size:14px;color:var(--soft)}footer a{color:#3d49cf}
 #card .big{font-size:clamp(44px,9vw,82px);line-height:1.15;font-weight:700;text-align:left;overflow-wrap:anywhere;letter-spacing:-.02em}#card .big mark{background:var(--li);color:inherit;border-radius:12px;padding:0 4px}
 #card .mean{font-size:25px;font-weight:600;margin-bottom:10px}#card h3{font-size:19px;margin:26px 0 8px}#card .ctx{padding-block:9px;border-top:1.5px solid var(--rule)}#card .ctx .en{font-size:20px;text-align:left}#card .ctx mark{background:var(--li);color:inherit;border-radius:5px}#card .fam{display:flex;flex-wrap:wrap;gap:8px}
 </style>
+<main id="v6"><div class="w">
+<h2 data-r>كلمات متقاطعة.</h2>
+<div class="line" style="margin-top:2vh"><label>الكلمات <select id="cs"><option value="mix">أخطائي وكلمات جديدة</option><option value="fav">كلمات المفضلة</option><option value="1">B1</option><option value="2">B2</option><option value="3">C1</option></select></label><label>الحجم <select id="cz"><option value="0">صغيرة</option><option value="1">كبيرة</option></select></label><button id="cg">لعبة جديدة</button></div>
+<div id="cwrap"><div><div id="cq"><img id="cp" alt="" hidden><div><p id="cd"></p><p id="cm"></p><p id="cx" class="en" lang="en"></p><p id="ca" class="soft"></p></div></div>
+<div id="ce" hidden><p id="cw1"></p><p class="soft">دوس على أي كلمة بالقائمة حتى تفتح بطاقتها.</p></div>
+<div id="cb" role="group" aria-label="لوحة الكلمات المتقاطعة"><input id="ci" aria-label="حرف" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"></div>
+<p id="cn" role="status"></p><div class="line"><button class="go" id="c3">تحقّق</button><button id="c1">اسمعها</button><button id="c2">ببطء</button><button id="c4">اكشف حرف</button><button id="c5">اكشف الكلمة</button></div></div>
+<div id="clues"><section><h3>أفقي</h3><div id="cl0"></div></section><section><h3>عمودي</h3><div id="cl1"></div></section></div></div>
+</div></main>
 <main id="v5"><div class="w">
 <h2 data-r>مفضلتك.</h2>
 <p id="f0" style="margin-top:3vh;font-size:20px;max-width:34em">بعدها فارغة. دوس "☆ للمفضلة" جوه أي جملة، أو دوس على أي كلمة وافتح بطاقتها وضيفها من هناك.</p>
@@ -160,7 +179,7 @@ footer{margin-top:9vh;font-size:14px;color:var(--soft)}footer a{color:#3d49cf}
 <label>هدفي اليومي <select id="goal"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select> جملة</label>
 <label><input type="checkbox" id="strict">حاسبني على الحروف الكبيرة والنقاط والفوارز</label>
 <label><input type="checkbox" id="auto">اقرأ الجملة تلقائياً بوضع "أشوف وأكتب"</label>
-<span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Esc</kbd> سد المربع</span>
+<span><kbd>Enter</kbd> تحقّق / التالي</span><span><kbd>F2</kbd> اسمع</span><span><kbd>F4</kbd> ببطء</span><span><kbd>Space</kbd> بدّل الاتجاه بالمتقاطعة</span><span><kbd>Esc</kbd> سد المربع</span>
 <p class="soft" id="mch" hidden>زر "احچيها بصوتك" يستخدم ميزة المتصفح لفهم الصوت. بـ Chrome ينرسل صوتك إلى Google حتى يتحول لنص، والبرنامج ما يحفظه.</p></div></details>
 <details id="bk"><summary>النسخ الاحتياطي</summary>
 <p class="soft">النسخة بيها تقدمك وأخطاؤك ونصوصك كلها. استرجاعها بحاسبة ثانية يندمج ويا الموجود هناك وما يمسح شي.</p>
@@ -178,8 +197,9 @@ footer{margin-top:9vh;font-size:14px;color:var(--soft)}footer a{color:#3d49cf}
 <script src="config.js?v=7"></script>
 <script src="cloud.js?v=7"></script>
 <script src="nouns.js?v=7"></script>
-<script src="symbols.js?v=8"></script>
+<script src="symbols.js?v=9"></script>
 <script src="pics.js?v=7"></script>
 <script src="stage.js?v=7"></script>
-<script src="app.js?v=8"></script>
+<script src="cross.js?v=1"></script>
+<script src="app.js?v=9"></script>
 </body></html>
