@@ -4,7 +4,7 @@ window.Games = function (root, X) {
   const btn = (t, fn, c) => { const b = el('button', c, t); b.type = 'button'; b.onclick = fn; return b; };
   const G = X.gloss, LS = X.LS, now = () => performance.now(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, shuffle = l => l.map(w => [w, Math.random()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   const NAMES = { cross: 'متقاطعة', bomb: 'متقاطعة بالقنابل', scratch: 'سكراتش', rain: 'مطر الكلمات' };
-  const opt = Object.assign({ k: 'cross', src: 'mix', cross: '8', bomb: '4', scratch: '6', rain: '1' }, LS.get('games', {})), keep = () => LS.set('games', opt);
+  const opt = Object.assign({ k: 'cross', src: 'mix', cross: '8', bomb: '4', scratch: '6', rain: '1', hearts: '3' }, LS.get('games', {})), keep = () => LS.set('games', opt);
   const SIZE = { cross: ['الحجم', [['8', 'صغيرة'], ['15', 'كبيرة']]], bomb: ['القنابل', [['8', '8، سهلة'], ['4', '4، وسط'], ['2', '2، صعبة']]], scratch: ['الشبكة', [['6', '6 كلمات'], ['10', '10 كلمات'], ['15', '15 كلمة'], ['21', '21 كلمة']]], rain: ['السرعة', [['0', 'هادئة'], ['1', 'وسط'], ['2', 'سريعة']]] };
   let game = null, sureT = 0;
 
@@ -26,8 +26,8 @@ window.Games = function (root, X) {
   fresh.onclick = () => { if (game.live() && !sureT) { fresh.textContent = 'أكيد؟ دوس مرة ثانية'; fresh.classList.add('sure'); sureT = setTimeout(calmDown, 5000); return; } calmDown(); game.fresh(); };
   function show(k) {
     game?.stop?.(); calmDown(); opt.k = k; keep(); root.dataset.g = k; X.theme?.(k); if (X.tabs) tabs.replaceChildren(...Object.entries(NAMES).map(([g, t]) => { const b = btn(t, () => g !== opt.k && show(g)); b.setAttribute('aria-pressed', g === k); return b; }));
-    const again = () => { keep(); if (!game.live()) game.fresh(); else game.say?.('الاختيار ينطبق من تبدي لعبة جديدة.'); };
-    bar.replaceChildren(pickBox('الكلمات', [['mix', 'أخطائي وكلمات جديدة'], ['fav', 'المفضلة'], ['1', 'B1'], ['2', 'B2'], ['3', 'C1']], opt.src, v => { opt.src = v; again(); }), pickBox(SIZE[k][0], SIZE[k][1], opt[k], v => { opt[k] = v; again(); }), fresh);
+    const again = () => { keep(); if (game.option) game.option(); else if (!game.live()) game.fresh(); else game.say?.('الاختيار ينطبق من تبدي لعبة جديدة.'); };
+    bar.replaceChildren(pickBox('الكلمات', [['mix', 'أخطائي وكلمات جديدة'], ['fav', 'المفضلة'], ['1', 'B1'], ['2', 'B2'], ['3', 'C1']], opt.src, v => { opt.src = v; again(); }), pickBox(SIZE[k][0], SIZE[k][1], opt[k], v => { opt[k] = v; again(); }), ...(k === 'rain' ? [pickBox('القلوب', [['8', '8، سهلة'], ['5', '5، وسط'], ['3', '3، صعبة']], opt.hearts, v => { opt.hearts = v; again(); })] : []), fresh);
     body.replaceChildren(); game = ({ cross: crossword, bomb: crossword, scratch, rain })[k](k); X.keys?.();
   }
 
@@ -161,9 +161,9 @@ window.Games = function (root, X) {
 
   // ---- word rain: meanings fall, the English word stops them
   function rain() {
-    const LV = [[19, 4.6], [14, 3.4], [10, 2.5]]; let drops = [], buf = '', lives = 3, score = 0, missed = [], hits = [], raf = 0, prev = 0, wait = 0, pool = [], on = false, paused = false, speed = 1; const top = el('div', 'rtop'), hearts = el('span', 'hearts'), sc = el('b'), best = el('span', 'soft'), sky = el('div', 'sky'), cover = el('div', 'cover'), line = el('div', 'rline en'), msg = el('p', 'cn'); msg.setAttribute('role', 'status'); top.append(hearts, sc, best);
+    const LV = [[19, 4.6], [14, 3.4], [10, 2.5]]; let drops = [], buf = '', full = +opt.hearts, lives = full, score = 0, missed = [], hits = [], raf = 0, prev = 0, wait = 0, pool = [], on = false, paused = false, speed = 1; const top = el('div', 'rtop'), hearts = el('span', 'hearts'), sc = el('b'), best = el('span', 'soft'), sky = el('div', 'sky'), cover = el('div', 'cover'), line = el('div', 'rline en'), msg = el('p', 'cn'); msg.setAttribute('role', 'status'); top.append(hearts, sc, best);
     const ci = X.kb ? null : typeBox('اكتب الكلمة الإنجليزية'), focus = () => ci?.focus({ preventScroll: true }); sky.append(cover); body.append(top, sky, line, msg); if (ci) { line.append(ci); sky.onclick = line.onclick = focus; sky.onmousedown = line.onmousedown = e => { if (!e.target.closest('button')) e.preventDefault(); }; ci.onblur = () => { if (on && !paused) hold(); }; } const say = (t, c = '') => { msg.textContent = t; msg.className = 'cn ' + c; };
-    const out = el('span'); line.append(out); const show = () => { out.textContent = buf || ' '; hearts.textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives); sc.textContent = score; for (const d of drops) d.e.classList.toggle('aim', !!buf && d.w.startsWith(buf)); };
+    const out = el('span'); line.append(out); const show = () => { out.textContent = buf || ' '; hearts.textContent = '♥'.repeat(lives) + '♡'.repeat(full - lives); hearts.style.fontSize = full > 5 ? '22px' : ''; sc.textContent = score; for (const d of drops) d.e.classList.toggle('aim', !!buf && d.w.startsWith(buf)); };
     function refill() { const live = new Set(drops.map(d => d.w)); pool = choose(24, .5, new Set([...hits.slice(-60), ...live]), 9).filter(w => !live.has(w)); pool = shuffle(pool); }
     function spawn() {
       if (!pool.length) refill(); let i = pool.findIndex(w => !drops.some(d => d.w[0] === w[0])); if (i < 0) i = 0; const w = pool.splice(i, 1)[0]; if (!w) return; const e = el('div', 'drop'); e.append(el('span', '', G[w].split('،')[0]), el('small', 'en', w[0] + ' ' + '_ '.repeat(w.length - 1).trim())); sky.append(e);
@@ -175,16 +175,16 @@ window.Games = function (root, X) {
     }
     function land(d) { drops = drops.filter(x => x !== d); d.e.classList.add('fell'); d.e.querySelector('small').textContent = d.w; const e = d.e; setTimeout(() => e.remove(), 1900); missed.push(d.w); lives--; X.buzz?.(2); if (buf && d.w.startsWith(buf)) buf = ''; show(); if (!lives) over(); }
     function match() { const d = drops.filter(x => x.w === buf).sort((a, b) => b.y - a.y)[0]; if (!d) return; drops = drops.filter(x => x !== d); buf = ''; score++; hits.push(d.w); speed = Math.min(2.2, 1 + score * .018); X.good(d.w); d.e.querySelector('small').textContent = d.w; d.e.classList.add('hit'); const e = d.e; setTimeout(() => e.remove(), 520); X.speak(d.w, 1); X.buzz?.(1); say(''); }
-    function begin() { drops.forEach(d => d.e.remove()); sky.querySelectorAll('.drop').forEach(x => x.remove()); drops = []; buf = ''; lives = 3; score = 0; missed = []; hits = []; speed = 1; wait = 0; pool = []; on = true; paused = false; cover.hidden = true; say(''); show(); focus(); prev = now(); if (!X.kb && line.getBoundingClientRect().bottom > innerHeight || top.getBoundingClientRect().top < 60) sky.scrollIntoView({ block: 'center', behavior: 'smooth' }); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); X.keys?.(); }
+    function begin() { drops.forEach(d => d.e.remove()); sky.querySelectorAll('.drop').forEach(x => x.remove()); drops = []; buf = ''; lives = full = +opt.hearts; score = 0; missed = []; hits = []; speed = 1; wait = 0; pool = []; on = true; paused = false; cover.hidden = true; say(''); show(); focus(); prev = now(); if (!X.kb && line.getBoundingClientRect().bottom > innerHeight || top.getBoundingClientRect().top < 60) sky.scrollIntoView({ block: 'center', behavior: 'smooth' }); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); X.keys?.(); }
     function hold() { if (!on || paused) return; paused = true; cancelAnimationFrame(raf); raf = 0; cover.hidden = false; cover.replaceChildren(el('p', 'cm', 'موقفة'), btn('كمّل', resume, X.go)); }
     function resume() { paused = false; cover.hidden = true; focus(); prev = now(); raf = requestAnimationFrame(frame); }
     function over() {
-      on = false; cancelAnimationFrame(raf); raf = 0; const k = 'rain' + opt.rain, b = LS.get(k, 0), rec = score > b; if (rec) LS.set(k, score); X.bump({ w: score, h: 0, e: 0 }); X.settle?.(); drops.forEach(d => d.e.remove()); drops = []; buf = ''; show(); record(); const ws = [...new Set(missed)], l = el('div', 'gacts'); l.append(...ws.map(w => btn(w + '، ' + G[w].split('،')[0], () => X.card(w))));
+      on = false; cancelAnimationFrame(raf); raf = 0; const k = slot(), b = LS.get(k, 0), rec = score > b; if (rec) LS.set(k, score); X.bump({ w: score, h: 0, e: 0 }); X.settle?.(); drops.forEach(d => d.e.remove()); drops = []; buf = ''; show(); record(); const ws = [...new Set(missed)], l = el('div', 'gacts'); l.append(...ws.map(w => btn(w + '، ' + G[w].split('،')[0], () => X.card(w))));
       cover.hidden = false; cover.replaceChildren(el('p', 'cm', (score ? 'وگفت ' + (score === 1 ? 'كلمة وحدة' : score === 2 ? 'كلمتين' : score + (score < 11 ? ' كلمات' : ' كلمة')) : 'ما لحگت هالمرة') + (rec && b ? '، رقم جديد!' : '')), el('p', '', 'هاي اللي وصلت للأرض:'), l, btn('لعبة ثانية', begin, X.go), btn('درّبني على إملائها', () => X.drill(ws))); X.keys?.();
     }
-    const record = () => { const b = LS.get('rain' + opt.rain, 0); best.textContent = b ? 'أحسن رقم ' + b : ''; }, vis = () => { if (document.hidden) hold(); }; document.addEventListener('visibilitychange', vis);
-    cover.append(el('p', 'cm', 'معاني الكلمات تنزل من فوق'), el('p', '', 'اكتب الكلمة الإنجليزية قبل ما توصل للأرض. يبين إلك أول حرف وعدد الحروف. عندك 3 قلوب، والسرعة تزيد شوية شوية.'), btn('ابدأ', begin, X.go)); show(); record();
-    return { typing: () => on, enter: 'امسح', live: () => on && score > 0, fresh: begin, say, hold, stop: () => { on = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); }, drops: () => drops.map(d => d.w),
+    const slot = () => 'rain' + opt.rain + (full === 3 ? '' : 'h' + full), record = () => { const b = LS.get(slot(), 0); best.textContent = b ? 'أحسن رقم ' + b : ''; }, vis = () => { if (document.hidden) hold(); }; document.addEventListener('visibilitychange', vis);
+    const intro = () => { full = lives = +opt.hearts; score = 0; show(); record(); cover.hidden = false; cover.replaceChildren(el('p', 'cm', 'معاني الكلمات تنزل من فوق'), el('p', '', 'اكتب الكلمة الإنجليزية قبل ما توصل للأرض. يبين إلك أول حرف وعدد الحروف. عندك ' + full + ' قلوب، والسرعة تزيد شوية شوية.'), btn('ابدأ', begin, X.go)); }; intro();
+    return { option: () => on ? say('الاختيار ينطبق من تبدي لعبة جديدة.') : intro(), typing: () => on, enter: 'امسح', live: () => on && score > 0, fresh: begin, say, hold, stop: () => { on = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); }, drops: () => drops.map(d => d.w),
       key(k) { if (k === 'Escape') { hold(); return true; } if (!on || paused) return false; if (/^[a-z]$/.test(k)) { if (buf.length < 12) buf += k; match(); } else if (k === 'Backspace') buf = buf.slice(0, -1); else if (k === 'Enter' || k === ' ') buf = ''; else return false; show(); return true; } };
   }
 
