@@ -501,94 +501,26 @@ function favs() {
 $('fst').onclick = () => { drill = null; set.text = set.habit = ''; setMode('hear'); queue = favList('f:s:').filter(id => BY.has(id)); view(1); start(); };
 $('fwt').onclick = () => { const l = favList('f:w:'); drill = { name: 'كلمات المفضلة', left: l, total: l.length, first: 0, missed: new Set() }; view(1); start(); };
 
-// ---- crossword: the board is made of the same keys as the keyboard, and his own mistakes go in first
+// ---- games: the shared module gets the words, and tells what was spelled right or wrong
 const COMMON = new Set('this that with have been were they them then than what when where which will would could should there their here from your about into over some such only very just also does done must might shall upon each both many much more most other these those being having because while until after before every anything something nothing everything someone everyone themselves himself herself itself myself yourself going didn doesn isn wasn aren won'.split(' '));
-let WLIST = null, cw = null;
+let WLIST = null, games = null, stale = false;
 function wordList() { // every word that has a meaning and a translated sentence to hint with, and the easiest level it appears in
   if (WLIST) return WLIST; WLIST = new Map();
   for (const s of ALL) if (s.ar) for (const w of new Set(E.words(s.en))) { const k = E.key(w).k; if (!/^[a-z]{4,10}$/.test(k) || COMMON.has(k) || NAMES.has(w.replace(/[^A-Za-z]/g, '')) || !GLOSS[k]) continue; const x = WLIST.get(k) || { l: 9, ids: [] }; x.l = Math.min(x.l, s.l); x.ids.push(s.id); WLIST.set(k, x); }
   return WLIST;
 }
-const stem = w => w.slice(0, Math.max(4, Math.ceil(w.length * .6)));
-function newBoard() {
-  const L = wordList(), src = $('cs').value, big = $('cz').value === '1', used = new Set(), pickd = [], old = new Set(cw ? cw.words.map(o => o.w) : []);
-  const take = (list, n) => { for (const w of list) { if (pickd.length >= n) break; const s = stem(w); if (used.has(s) || used.has(GLOSS[w])) continue; used.add(s); used.add(GLOSS[w]); pickd.push(w); } }, mix = l => l.map(w => [w, Math.random()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
-  const want = big ? 15 : 8, ok = w => L.has(w);
-  if (src === 'mix') take(mix(hard().filter(w => ok(w) && S.words[w].n)), Math.round(want * .8)); if (src === 'fav') take(mix(favList('f:w:').filter(ok)), want * 2);
-  const lvl = +src || 0, rest = mix([...L.keys()].filter(w => !old.has(w) && (lvl ? L.get(w).l === lvl : true))).slice(0, 400).sort((a, b) => (b.match(TRICKY)?.length || 0) + b.length / 9 - (a.match(TRICKY)?.length || 0) - a.length / 9);
-  const first = pickd.length; take(mix(rest.slice(0, 170)), Math.max(first, want * 2 + 6));
-  const p = Cross.build(pickd, want, big ? 15 : 11, big ? 14 : 10);
-  for (const o of p.words) o.id = L.get(o.w).ids.map(id => BANK.get(id)).sort((a, b) => a.en.length - b.en.length)[0].id;
-  cw = { words: p.words, cols: p.cols, rows: p.rows, t: {}, by: {}, given: {}, miss: {}, red: {}, over: 0 }; select(0); keepBoard(); board();
+// The mistakes page sits above the games: refreshing it during a game would push the board down, so it waits until he is there
+addEventListener('scroll', () => { if (stale && $('v2').getBoundingClientRect().bottom > innerHeight * .5) { stale = false; review(); } if (games) { const r = $('v6').getBoundingClientRect(); if (r.bottom < innerHeight * .3 || r.top > innerHeight * .7) games.pause(); } }, { passive: true });
+function play() {
+  if (games) return; games = Games($('gm'), {
+    tabs: true, go: 'go', gloss: GLOSS, LS, words: wordList, sentence: id => BANK.get(id), hard: () => hard().filter(w => S.words[w].n), favs: () => favList('f:w:'), tricky: w => w.match(TRICKY)?.length || 0, speak, card, theme: k => { $('v6').dataset.g = k; },
+    miss(w, typed) { const old = S.words[w]; S.words[w] = { n: (old?.n || 0) + 1, ok: 0, bad: typed, t: Date.now() }; save(); stale = true; bar(); },
+    good(w) { const old = S.words[w]; if (old?.n && old.ok < E.WORD_OK) { S.words[w] = { ...old, ok: old.ok + 1, t: Date.now() }; stale = true; } },
+    bump, settle() { save(); stats(); stale = true; }, drill(l) { drill = { name: 'كلمات اللعبة', left: [...l], total: l.length, first: 0, missed: new Set() }; view(1); start(); },
+  }); games.start();
 }
-const keepBoard = () => LS.set('cross', cw), path = o => Array.from(o.w, (_, i) => (o.x + (o.d ? 0 : i)) + ',' + (o.y + (o.d ? i : 0))), typed = o => path(o).map(k => cw.t[k] || ' ').join('');
-let word = 0, spot = 0, moved = false, stale = false;
-// The mistakes page sits above the board: refreshing it during a game would push the board down, so it waits until he is there
-addEventListener('scroll', () => { if (stale && $('v2').getBoundingClientRect().bottom > innerHeight * .5) { stale = false; review(); } }, { passive: true }); // the word being written, and the letter in it
-function select(w, s) { word = w; const p = path(cw.words[w]); spot = s ?? Math.max(0, p.findIndex(k => !cw.t[k])); }
-const sq = new Map();
-function board() {
-  const g = $('cb'); g.style.setProperty('--c', cw.cols); g.style.setProperty('--r', cw.rows); sq.clear(); const cells = new Map();
-  cw.words.forEach((o, i) => path(o).forEach((k, j) => { const c = cells.get(k) || { w: [] }; c.w.push([i, j]); if (!j) c.n = o.n; cells.set(k, c); }));
-  const kids = [...cells].map(([k, c]) => { const [x, y] = k.split(','), b = el('div', 'sq'); b.style.gridColumn = +x + 1; b.style.gridRow = +y + 1; b.style.setProperty('--i', +x + +y); if (c.n) b.append(el('sup', '', c.n)); const l = el('b'); b.append(l); sq.set(k, { b, l, w: c.w });
-    b.onclick = () => { const here = c.w.findIndex(x => x[0] === word && x[1] === spot), n = here >= 0 ? c.w[(here + 1) % c.w.length] : c.w.find(x => x[0] === word) || c.w[0]; select(n[0], n[1]); draw(); $('ci').focus({ preventScroll: true }); }; return b; });
-  g.replaceChildren($('ci'), ...kids); for (const d of [0, 1]) $('cl' + d).replaceChildren(...cw.words.map((o, i) => [o, i]).filter(x => x[0].d === d).map(([o, i]) => { const b = el('button'); b.dataset.i = i; b.append(el('b', '', o.n), el('span', '', GLOSS[o.w]), el('small', '', o.w.length + (o.w.length < 11 ? ' حروف' : ' حرف'))); b.onclick = () => { if (cw.over) return card(o.w); moved = true; select(i); draw(); speak(o.w, .8); $('ci').focus({ preventScroll: true }); }; return b; }));
-  say(''); draw();
-}
-function draw() {
-  const o = cw.words[word], p = path(o), now = p[spot]; for (const [k, c] of sq) { c.l.textContent = cw.t[k] || ''; c.b.className = 'sq' + (p.includes(k) && !cw.over ? ' in' : '') + (k === now && !cw.over ? ' at' : '') + (cw.red[k] ? ' red' : '') + (cw.given[k] ? ' giv' : '') + (cw.over ? ' won' : ''); }
-  const c = sq.get(now).b; $('ci').style.gridColumn = c.style.gridColumn; $('ci').style.gridRow = c.style.gridRow; $('ci').hidden = !!cw.over;
-  for (const d of [0, 1]) for (const b of $('cl' + d).children) { b.setAttribute('aria-current', !cw.over && +b.dataset.i === word); b.classList.toggle('full', !typed(cw.words[b.dataset.i]).includes(' ')); if (cw.over) b.children[1].textContent = cw.words[b.dataset.i].w + '، ' + GLOSS[cw.words[b.dataset.i].w]; }
-  if (moved) { moved = false; const r = c.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 20) $('cb').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-  $('cq').hidden = !!cw.over; $('ce').hidden = !cw.over; $('c3').parentElement.hidden = !!cw.over; if (cw.over) return;
-  $('cd').textContent = o.n + ' ' + (o.d ? 'عمودي ↓' : 'أفقي →'); $('cm').textContent = GLOSS[o.w]; const s = BANK.get(o.id), t = $('cx'), i = Pics.symbol(o.w); t.replaceChildren();
-  if (s) { t.append(...s.en.split(/(\s+)/).map(w => E.key(w).k === o.w ? el('i', '', w.replace(/[A-Za-z]/g, '_')) : w)); } $('ca').textContent = s ? s.ar : '';
-  const im = $('cp'), url = i && !i.label ? i.src : ''; im.hidden = !url; if (url && im.src !== url) { im.onerror = () => { im.hidden = true; }; im.src = url; }
-}
-const say = (t, c = '') => { $('cn').textContent = t; $('cn').className = c; };
-function letter(ch) {
-  moved = true;   const o = cw.words[word], p = path(o), k = p[spot]; say('');
-  if (!cw.given[k]) { cw.t[k] = ch; cw.by[k] = word; delete cw.red[k]; } if (spot < p.length - 1) spot++; else { const n = cw.words.findIndex((x, i) => i > word && typed(x).includes(' ')); if (n >= 0 && !typed(o).includes(' ')) select(n); }
-  if (cw.words.every(x => typed(x) === x.w)) return won(); keepBoard(); draw();
-}
-function erase() { const p = path(cw.words[word]); if (!cw.t[p[spot]] && spot) spot--; const k = p[spot]; if (!cw.given[k]) { delete cw.t[k]; delete cw.by[k]; delete cw.red[k]; } keepBoard(); draw(); }
-function mark() {
-  if (cw.over) return; let slips = 0, other = 0, any = false; const t = Date.now(); cw.red = {};
-  cw.words.forEach((o, i) => {
-    const got = typed(o), p = path(o), wrong = p.filter((k, j) => cw.t[k] && cw.t[k] !== o.w[j]); if (got.trim()) any = true; for (const k of wrong) cw.red[k] = 1;
-    // Counted once per game, only for a finished word, and only if the wrong letter was typed for this word and not for the one crossing it
-    if (!wrong.length || got.includes(' ') || !wrong.some(k => cw.by[k] === i)) return; if (!Cross.slip(got, o.w)) { other++; return; } slips++;
-    if (!cw.miss[o.w]) { cw.miss[o.w] = 1; const old = S.words[o.w]; S.words[o.w] = { n: (old?.n || 0) + 1, ok: 0, bad: got, t }; save(); stale = true; bar(); }
-  });
-  keepBoard(); draw(); if (!any) return say('اكتب كلمة وحدة على الأقل أول.', 'no');
-  const empty = cw.words.filter(o => typed(o).includes(' ')).length, red = Object.keys(cw.red).length;
-  say(red ? (slips ? 'الأحمر غلط، والكلمات اللي إملاؤها غلط راحت لأخطائك.' : other ? 'الأحمر غلط، يمكن المقصود كلمة ثانية. اسمعها.' : 'الحروف الحمراء غلط.') : 'كلشي كتبته صح.' + (empty ? ' باقي ' + (empty === 1 ? 'كلمة وحدة.' : empty === 2 ? 'كلمتين.' : empty + ' كلمات.') : ''), red ? 'no' : 'ok');
-}
-function reveal(all) { const o = cw.words[word], p = path(o); for (const [j, k] of p.entries()) if (all ? true : j === spot) { cw.t[k] = o.w[j]; cw.given[k] = 1; delete cw.red[k]; } cw.miss['?' + o.w] = 1; if (cw.words.every(x => typed(x) === x.w)) return won(); if (!all && spot < p.length - 1) spot++; keepBoard(); draw(); $('ci').focus({ preventScroll: true }); }
-function won() {
-  const t = Date.now(), alone = cw.words.filter(o => !cw.miss[o.w] && !cw.miss['?' + o.w]); cw.over = 1; cw.red = {};
-  for (const o of alone) { const old = S.words[o.w]; if (old?.n && old.ok < E.WORD_OK) S.words[o.w] = { ...old, ok: old.ok + 1, t }; }
-  const n = cw.words.length; bump({ w: n, h: n, e: cw.words.filter(o => cw.miss[o.w]).length }); save(); keepBoard(); stats(); stale = true;
-  $('cw1').textContent = alone.length === n ? 'حليتها كلها وحدك!' : 'حليتها! ' + alone.length + ' من ' + n + ' بدون غلط ولا مساعدة.'; draw(); $('ce').scrollIntoView({ block: 'start', behavior: 'smooth' });
-}
-{ // typing
-  const i = $('ci'), step = (dx, dy) => { const [x, y] = path(cw.words[word])[spot].split(',').map(Number); for (let n = 1; n < 16; n++) { const c = sq.get((x + dx * n) + ',' + (y + dy * n)); if (!c) continue; const want = dx ? 0 : 1, w = c.w.find(a => cw.words[a[0]].d === want) || c.w[0]; select(w[0], w[1]); return draw(); } };
-  const hop = d => { select((word + d + cw.words.length) % cw.words.length); draw(); };
-  i.addEventListener('input', () => { const v = i.value; i.value = ''; if (/[\u0600-\u06ff]/.test(v)) return say('الكيبورد على العربي، بدّله للإنجليزي (Alt + Shift).', 'no'); for (const c of v.toLowerCase().replace(/[^a-z]/g, '').slice(0, 1)) letter(c); });
-  i.addEventListener('paste', e => e.preventDefault());
-  i.addEventListener('keydown', e => {
-    const k = e.key, A = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; e.stopPropagation(); if (e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (A) step(...A); else if (k === 'Backspace') erase(); else if (k === 'Enter') { if (!e.repeat) mark(); } else if (k === ' ') { const c = sq.get(path(cw.words[word])[spot]); if (c.w.length > 1) { const n = c.w.find(a => a[0] !== word); select(n[0], n[1]); draw(); } } else if (k === 'Tab' && (e.shiftKey ? word > 0 : word < cw.words.length - 1)) hop(e.shiftKey ? -1 : 1); else if (k === 'F2') speak(cw.words[word].w, .85); else if (k === 'F4' && !e.altKey) speak(cw.words[word].w, .5); else return; e.preventDefault();
-  });
-  const back = fn => () => { fn(); if (!cw.over) i.focus({ preventScroll: true }); };
-  $('c1').onclick = back(() => speak(cw.words[word].w, .85)); $('c2').onclick = back(() => speak(cw.words[word].w, .5)); $('c3').onclick = back(mark); $('c4').onclick = () => reveal(false); $('c5').onclick = () => reveal(true);
-  let sureT = 0; const fresh = () => { clearTimeout(sureT); sureT = 0; $('cg').textContent = 'لعبة جديدة'; $('cg').classList.remove('sure'); };
-  $('cg').onclick = () => { if (!cw.over && Object.keys(cw.t).length && !sureT) { $('cg').textContent = 'أكيد؟ دوس مرة ثانية'; $('cg').classList.add('sure'); sureT = setTimeout(fresh, 5000); return; } fresh(); newBoard(); i.focus({ preventScroll: true }); };
-  $('cs').value = set.cs || 'mix'; $('cz').value = set.cz || '0'; for (const k of ['cs', 'cz']) $(k).onchange = () => { set[k] = $(k).value; LS.set('set', set); if (!Object.keys(cw.t).length || cw.over) newBoard(); else say('الاختيار ينطبق من تبدي لعبة جديدة.'); };
-}
-function cross() { if (cw) return; const old = LS.get('cross', null); if (old?.words?.length && old.words.every(o => GLOSS[o.w])) { cw = old; select(0); board(); if (cw.over) newBoard(); } else newBoard(); }
 
-function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 5) favs(); if (n === 6) cross(); if (n === 4) $('opts').open = true; if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
+function view(n) { closePop(); hideTip(); if (n === 2) review(); if (n === 5) favs(); if (n === 6) play(); if (n === 4) $('opts').open = true; if (n === 3) texts(); $('v' + n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (n === 1) inp.focus({ preventScroll: true }); }
 for (const i of [1, 2, 6, 5, 3, 4]) $('t' + i).onclick = () => view(i);
 $('dr').onclick = () => { const w = hard().sort((a, b) => S.words[a].ok - S.words[b].ok || S.words[b].n - S.words[a].n || Math.random() - .5).slice(0, 10); drill = { left: w, total: w.length, first: 0, missed: new Set() }; $('ds').textContent = ''; view(1); start(); };
 $('rn').onclick = () => { drill = null; set.text = set.habit = ''; setMode(set.mode === 'copy' ? 'hear' : set.mode); queue = Object.entries(S.rev).filter(([, r]) => r.b < E.MASTER).sort((a, b) => a[1].d - b[1].d).map(x => x[0]); view(1); start(); };
@@ -735,7 +667,7 @@ addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.me
   const onScroll = () => { wait = 0; const r = row.parentElement.getBoundingClientRect(); if (!calm && r.top < innerHeight && r.bottom > 0) row.style.transform = 'translateX(' + (r.top - innerHeight) * .9 + 'px)'; const mid = innerHeight * .45, end = scrollY + innerHeight > document.documentElement.scrollHeight - 4; for (const i of [1, 2, 6, 5, 3, 4]) { const b = $('v' + i).getBoundingClientRect(); const now = end ? i === 4 : b.top <= mid && b.bottom > mid; if (now && $('t' + i).getAttribute('aria-selected') !== 'true') { if (i === 2) review(); if (i === 5) favs(); if (i === 3) texts(); } $('t' + i).setAttribute('aria-selected', now); } };
   addEventListener('scroll', () => { wait ||= requestAnimationFrame(onScroll); }, { passive: true }); onScroll();
   const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' }); document.querySelectorAll('[data-r]').forEach(x => seen.observe(x));
-  const fill = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) e.target.id === 'v2' ? review() : e.target.id === 'v5' ? favs() : e.target.id === 'v6' ? cross() : texts(); }, { rootMargin: '60% 0px' }); fill.observe($('v2')); fill.observe($('v3')); fill.observe($('v5')); fill.observe($('v6'));
+  const fill = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) e.target.id === 'v2' ? review() : e.target.id === 'v5' ? favs() : e.target.id === 'v6' ? play() : texts(); }, { rootMargin: '60% 0px' }); fill.observe($('v2')); fill.observe($('v3')); fill.observe($('v5')); fill.observe($('v6'));
 }
 
 const was = LS.get('cur', null);
